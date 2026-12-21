@@ -30,7 +30,14 @@ export default ts.config(
   },
   {
     rules: {
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
+      ],
+      // TypeScript already checks undefined identifiers (and knows about Vite `define` globals).
+      'no-undef': 'off',
+      // Short-lived Date/URL values in helpers are not reactive state.
+      'svelte/prefer-svelte-reactivity': 'off',
     },
   },
 );

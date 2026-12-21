@@ -1,0 +1,247 @@
+import { durationFor } from '../../domain/defaults';
+import { personalSlotEvent, taskSlotEvent } from '../../domain/labels';
+import { toDateStr } from '../../domain/time';
+import type { CalendarEvent, Interval, Settings, Task, TaskType } from '../../domain/types';
+import type { CalendarProvider } from '../../calendar/provider';
+import { openDb, type Db } from '../../storage/db';
+import { dbNameFor, isDemoUrl } from '../../storage/mode';
+import * as repo from '../../storage/repo';
+import type { TaskConnector } from '../../connectors/tasks/connector';
+import { InternalTaskConnector } from '../../connectors/tasks/internal';
+import { browserLanguage, setLanguage } from '../../i18n/i18n.svelte';
+
+export type Route = 'today' | 'tasks' | 'settings';
+
+/** Draft used by the task form; ids and timestamps are added on save. */
+export type TaskDraft = Omit<Task, 'id' | 'createdAt' | 'done'> &
+  Partial<Pick<Task, 'id' | 'createdAt' | 'done'>>;
+
+/**
+ * Single source of reactive app state. Components read fields directly and call methods;
+ * persistence goes through `storage/repo` only.
+ */
+class AppState {
+  ready = $state(false);
+  demo = $state(false);
+  route = $state<Route>('today');
+  tasks = $state<Task[]>([]);
+  taskTypes = $state<TaskType[]>([]);
+  settings = $state<Settings>(undefined as unknown as Settings);
+  today = $state(toDateStr(new Date()));
+
+  calendar = $state<CalendarProvider | null>(null);
+  calendarConnected = $state(false);
+  events = $state<CalendarEvent[]>([]);
+  error = $state<string | null>(null);
+
+  /** Task form sheet: `null` closed, `'new'` or a task id. */
+  editing = $state<string | null>(null);
+
+  #db: Db | null = null;
+  #connector: TaskConnector | null = null;
+
+  get db(): Db {
+    if (!this.#db) throw new Error('Database not ready');
+    return this.#db;
+  }
+
+  /** Tasks go through a connector; v1 always uses the built-in one (see connectors/tasks). */
+  get connector(): TaskConnector {
+    this.#connector ??= new InternalTaskConnector(this.db);
+    return this.#connector;
+  }
+
+  async init(location: Location): Promise<void> {
+    this.demo = isDemoUrl(location.search);
+    this.#db = await openDb(dbNameFor(this.demo));
+    if (this.demo) {
+      const { ensureDemoSeed } = await import('../../demo/seed');
+      await ensureDemoSeed(this.#db);
+    }
+    await this.reload();
+    this.route = routeFromHash(location.hash);
+    this.ready = true;
+  }
+
+  async reload(): Promise<void> {
+    const db = this.db;
+    const stored = await repo.loadSettings(db);
+    const firstRun = !(await repo.getFlag<boolean>(db, 'started'));
+    if (firstRun) {
+      stored.language = browserLanguage();
+      await repo.saveSettings(db, stored);
+      await repo.setFlag(db, 'started', true);
+    }
+    this.settings = stored;
+    setLanguage(stored.language);
+    this.taskTypes = await repo.listTaskTypes(db);
+    this.tasks = await this.connector.list();
+  }
+
+  navigate(route: Route): void {
+    this.route = route;
+    if (typeof history !== 'undefined') history.replaceState(null, '', `#/${route}`);
+  }
+
+  // ---------- Tasks ----------
+
+  typeOf(task: Pick<Task, 'typeId'>): TaskType | undefined {
+    return this.taskTypes.find((t) => t.id === task.typeId);
+  }
+
+  durationOf(task: Pick<Task, 'typeId'>): number {
+    return durationFor(task.typeId, this.taskTypes, this.settings.defaultDurationMin);
+  }
+
+  async saveTask(draft: TaskDraft): Promise<Task> {
+    const existing = draft.id ? this.tasks.find((t) => t.id === draft.id) : undefined;
+    const task: Task = {
+      done: false,
+      createdAt: Date.now(),
+      ...existing,
+      ...draft,
+      id: draft.id ?? repo.newId(),
+      title: draft.title.trim(),
+      description: draft.description?.trim() || undefined,
+    };
+    await this.connector.save($state.snapshot(task) as Task);
+    this.tasks = existing
+      ? this.tasks.map((t) => (t.id === task.id ? task : t))
+      : [...this.tasks, task];
+    return task;
+  }
+
+  async setDone(id: string, done: boolean): Promise<void> {
+    const task = this.tasks.find((t) => t.id === id);
+    if (!task) return;
+    await this.saveTask({ ...$state.snapshot(task), done });
+  }
+
+  async deleteTask(id: string): Promise<void> {
+    const task = this.tasks.find((t) => t.id === id);
+    if (task?.scheduled?.eventId) await this.unbook(id);
+    await this.connector.remove(id);
+    this.tasks = this.tasks.filter((t) => t.id !== id);
+  }
+
+  // ---------- Settings ----------
+
+  async updateSettings(patch: Partial<Settings>): Promise<void> {
+    this.settings = { ...this.settings, ...patch };
+    if (patch.language) setLanguage(patch.language);
+    await repo.saveSettings(this.db, $state.snapshot(this.settings) as Settings);
+  }
+
+  /** Saves settings after in-place edits (inputs bound to `app.settings`). */
+  async persistSettings(): Promise<void> {
+    await this.updateSettings({});
+  }
+
+  async updateTaskTypes(types: TaskType[]): Promise<void> {
+    this.taskTypes = types;
+    await repo.saveTaskTypes(this.db, $state.snapshot(types) as TaskType[]);
+  }
+
+  async wipeAll(): Promise<void> {
+    this.disconnectCalendar();
+    await repo.wipe(this.db);
+    if (this.demo) {
+      const { ensureDemoSeed } = await import('../../demo/seed');
+      await ensureDemoSeed(this.db);
+    }
+    await this.reload();
+  }
+
+  // ---------- Calendar ----------
+
+  async connectCalendar(provider: CalendarProvider): Promise<void> {
+    this.error = null;
+    try {
+      await provider.connect();
+      this.calendar = provider;
+      this.calendarConnected = true;
+      await this.refreshEvents();
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+
+  disconnectCalendar(): void {
+    this.calendar?.disconnect();
+    this.calendar = null;
+    this.calendarConnected = false;
+    this.events = [];
+  }
+
+  async refreshEvents(): Promise<void> {
+    if (!this.calendar) return;
+    try {
+      this.events = await this.calendar.listEvents(this.today);
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+
+  async book(taskId: string, slot: Interval): Promise<void> {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task || !this.calendar) return;
+    this.error = null;
+    try {
+      const eventId = await this.calendar.createEvent(this.today, slot, taskSlotEvent(task));
+      await this.saveTask({
+        ...$state.snapshot(task),
+        scheduled: { date: this.today, start: slot.start, end: slot.end, eventId },
+      });
+      await this.refreshEvents();
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+
+  async unbook(taskId: string): Promise<void> {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task?.scheduled) return;
+    this.error = null;
+    try {
+      if (task.scheduled.eventId && this.calendar)
+        await this.calendar.deleteEvent(task.scheduled.eventId);
+      const { scheduled: _scheduled, ...rest } = $state.snapshot(task) as Task;
+      await this.saveTask(rest);
+      await this.refreshEvents();
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+
+  async bookPersonal(code: string, slot: Interval): Promise<void> {
+    if (!this.calendar) return;
+    this.error = null;
+    try {
+      await this.calendar.createEvent(this.today, slot, personalSlotEvent(code));
+      await this.refreshEvents();
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+
+  async deleteEvent(id: string): Promise<void> {
+    if (!this.calendar) return;
+    try {
+      await this.calendar.deleteEvent(id);
+      await this.refreshEvents();
+    } catch (e) {
+      this.error = messageOf(e);
+    }
+  }
+}
+
+export function routeFromHash(hash: string): Route {
+  const r = hash.replace(/^#\/?/, '');
+  return r === 'tasks' || r === 'settings' ? r : 'today';
+}
+
+function messageOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export const app = new AppState();

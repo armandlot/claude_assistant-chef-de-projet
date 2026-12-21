@@ -1,4 +1,90 @@
-<main>
-  <h1>PO Pocket</h1>
-  <p>Your pocket daily planner.</p>
-</main>
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { t } from '../i18n/i18n.svelte';
+  import { DemoCalendar } from '../calendar/demo';
+  import { app, routeFromHash } from './state/app.svelte';
+  import DemoBanner from './components/DemoBanner.svelte';
+  import BottomNav from './components/BottomNav.svelte';
+  import TaskSheet from './components/TaskSheet.svelte';
+  import Today from './pages/Today.svelte';
+  import Tasks from './pages/Tasks.svelte';
+  import Settings from './pages/Settings.svelte';
+  import MicConsentDialog from './components/MicConsentDialog.svelte';
+  import { dictationSupported } from '../speech/dictation';
+
+  // First-run introduction to dictation (real app only, so the demo opens straight on the day).
+  let micIntro = $state(false);
+
+  onMount(() => {
+    void (async () => {
+      await app.init(window.location);
+      if (app.demo) await app.connectCalendar(new DemoCalendar(app.db));
+      else if (dictationSupported() && app.settings.mic === 'off' && !app.settings.micIntroSeen)
+        micIntro = true;
+    })();
+    const onHash = () => (app.route = routeFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  });
+</script>
+
+{#if app.ready}
+  {#if app.demo}<DemoBanner />{/if}
+  <main class="page">
+    {#if app.route === 'today'}
+      <Today />
+    {:else if app.route === 'tasks'}
+      <Tasks />
+    {:else}
+      <Settings />
+    {/if}
+  </main>
+  <button
+    class="fab"
+    aria-label={t('tasks.add')}
+    title={t('tasks.add')}
+    onclick={() => (app.editing = 'new')}
+  >
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+    </svg>
+  </button>
+  <BottomNav />
+  {#if app.editing}
+    <TaskSheet taskId={app.editing === 'new' ? null : app.editing} />
+  {/if}
+  {#if micIntro}
+    <MicConsentDialog intro onclose={() => (micIntro = false)} />
+  {/if}
+{:else}
+  <p class="loading muted">{t('common.loading')}</p>
+{/if}
+
+<style>
+  .page {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 1rem 1rem calc(var(--nav-h) + 6rem);
+  }
+
+  .loading {
+    text-align: center;
+    margin-top: 30vh;
+  }
+
+  .fab {
+    position: fixed;
+    right: max(1rem, calc(50vw - 320px + 1rem));
+    bottom: calc(var(--nav-h) + 1rem + env(safe-area-inset-bottom));
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #241a05;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 6px 20px rgb(23 32 43 / 25%);
+    z-index: 20;
+  }
+</style>

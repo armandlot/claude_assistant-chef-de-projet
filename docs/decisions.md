@@ -58,3 +58,56 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Alternatives:** Hand-written service worker.
 - **Why:** Less code to get right, and the manifest is already what a future Android TWA wrapper
   (Bubblewrap) expects. Icons are generated from the SVG logo by `scripts/generate-icons.cjs`.
+
+## 008. JSON export never contains the AI key
+
+- **Decision (Claude):** Export includes tasks, task types and settings (including the private
+  legend, which stays on the user's own device) but strips the AI API key. Import replaces all data
+  and keeps the key already stored locally. The file is validated and versioned
+  (`format: po-pocket-export`, `version`).
+- **Alternatives:** Export everything; or encrypt the export.
+- **Why:** Export files get emailed and dropped in shared drives. A leaked key costs money; re-pasting
+  a key is cheap. Encryption would add friction for a v1 backup feature.
+
+## 009. Bring-your-own-key AI, called directly from the browser
+
+- **Decision (PO, design by Claude):** One `AiProvider` object per vendor (OpenAI, Anthropic,
+  Gemini, Mistral) that only builds an HTTP request and extracts the answer; a single
+  `suggestWithProvider` performs the call. The key lives in IndexedDB on this device. Without a key,
+  a local heuristic produces suggestions labelled **Simulated**. There is no default key, no proxy and
+  no fallback to the author's quota anywhere in the code.
+- **Alternatives:** A serverless proxy holding a shared key (cost, abuse, privacy); vendor SDKs
+  (heavier, some refuse to run in browsers without opt-in flags).
+- **Why:** Zero infrastructure, the user controls cost and data, and adding a provider is one object.
+  Input is one task, truncated (title + 500 chars of notes + type names), so each call costs a few
+  hundred tokens.
+- **CORS, checked from the build environment (Dec 2026) with real preflight requests:**
+  Anthropic answers `access-control-allow-origin: *` and requires the
+  `anthropic-dangerous-direct-browser-access: true` header (sent). Gemini allows the origin with the
+  `x-goog-api-key` header (the key never goes in the URL). OpenAI and Mistral could not be probed
+  from the sandbox (network policy); OpenAI is commonly used from browsers, Mistral is unconfirmed.
+  The app reports a clear "blocked by the browser (CORS)" error if a call is refused.
+
+## 010. AI suggestions are shown side by side, never applied silently
+
+- **Decision (PO):** The form shows "What you wrote" next to "AI suggests" for title, type and
+  priority, with per-field "Use" buttons and one-click "Use suggestion" / "Keep mine".
+- **Why:** The user stays the author. It also makes the AI's value visible at a glance in the demo.
+
+## 011. Voice dictation is opt-in and can be hidden forever
+
+- **Decision (PO):** Web Speech API only. The microphone is visible but greyed out by default; any tap
+  opens a consent dialog (enable / cancel / hide forever). A first-run dialog introduces it in the
+  real app (not in the demo, which must open straight on the day). Unsupported browsers never see
+  the button. Settings can turn it off or bring it back.
+- **Alternatives:** On-device speech models (large download); no dictation.
+- **Why:** In Chrome the browser streams audio to Google for transcription. That is a third party the
+  user did not choose, so it needs explicit, informed consent, and a permanent "no".
+
+## 012. Sheets are portalled to `<body>`, one stacking layer each
+
+- **Decision (Claude):** Every bottom sheet is moved to `<body>` and wrapped in its own fixed layer;
+  Escape closes only the topmost sheet.
+- **Why:** The consent dialog opens from inside the task form. Rendered in place, it was clipped by the
+  form sheet's transform and Escape closed both, losing the draft. Found while testing the flow in
+  Chromium with Playwright.
