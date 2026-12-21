@@ -93,3 +93,27 @@ export function candidateSlots(free: readonly Interval[], durationMin: number): 
 export function fitsInFree(slot: Interval, free: readonly Interval[]): boolean {
   return free.some((f) => slot.start >= f.start && slot.end <= f.end);
 }
+
+/**
+ * Start options for a task of `durationMin` inside free time: in each gap, the earliest start, then
+ * starts aligned to `stepMin` (e.g. :00 and :30), at most `maxPerGap` per gap. The user picks one.
+ */
+export function slotOptions(
+  free: readonly Interval[],
+  durationMin: number,
+  stepMin = 30,
+  maxPerGap = 3,
+): Interval[] {
+  const out: Interval[] = [];
+  for (const gap of free) {
+    if (gap.end - gap.start < durationMin) continue;
+    const starts = [gap.start];
+    let next = Math.ceil((gap.start + 1) / stepMin) * stepMin;
+    while (starts.length < maxPerGap && next + durationMin <= gap.end) {
+      starts.push(next);
+      next += stepMin;
+    }
+    for (const s of starts) out.push({ start: s, end: s + durationMin });
+  }
+  return out;
+}

@@ -5,6 +5,7 @@ import {
   fitsInFree,
   mergeIntervals,
   protectedRangesForDay,
+  slotOptions,
   subtractIntervals,
   type FreeSlotInput,
 } from './scheduling';
@@ -196,5 +197,28 @@ describe('candidateSlots', () => {
   it('checks that a slot fits inside free time', () => {
     expect(fitsInFree({ start: h('15:00'), end: h('16:00') }, free)).toBe(true);
     expect(fitsInFree({ start: h('09:30'), end: h('10:05') }, free)).toBe(false);
+  });
+});
+
+describe('slotOptions', () => {
+  it('offers the earliest start then aligned starts, capped per gap', () => {
+    const free = [
+      { start: h('09:25'), end: h('10:00') },
+      { start: h('14:00'), end: h('19:00') },
+    ];
+    expect(slotOptions(free, 30).map((s) => s.start)).toEqual([
+      h('09:25'),
+      h('09:30'),
+      h('14:00'),
+      h('14:30'),
+      h('15:00'),
+    ]);
+  });
+
+  it('never proposes a slot that overflows its gap', () => {
+    const free = [{ start: h('08:10'), end: h('09:20') }];
+    const opts = slotOptions(free, 45);
+    expect(opts.map((s) => s.start)).toEqual([h('08:10'), h('08:30')]);
+    for (const o of opts) expect(fitsInFree(o, free)).toBe(true);
   });
 });
