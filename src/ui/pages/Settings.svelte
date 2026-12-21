@@ -10,6 +10,7 @@
   import TimeInput from '../components/TimeInput.svelte';
   import { AI_PROVIDERS, AI_PROVIDER_LIST } from '../../ai/providers';
   import type { AiProviderId } from '../../domain/types';
+  import { dictationSupported } from '../../speech/dictation';
 
   const s = app.settings;
   const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
@@ -413,6 +414,34 @@
   </details>
   {#if app.settings.ai?.apiKey}
     <button class="btn small danger" onclick={removeKey}>{t('settings.aiRemoveKey')}</button>
+  {/if}
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.mic')}</h2>
+  {#if !dictationSupported()}
+    <p class="faint">{t('mic.unsupported')}</p>
+  {:else}
+    <p>{t(`settings.micState.${s.mic}`)}</p>
+    <p class="faint">{t('mic.consent.body')}</p>
+    <div class="line wrap">
+      {#if s.mic === 'on'}
+        <button class="btn small" onclick={() => app.updateSettings({ mic: 'off' })}>
+          {t('settings.micDisable')}
+        </button>
+      {:else if s.mic === 'hidden'}
+        <button class="btn small" onclick={() => app.updateSettings({ mic: 'off' })}>
+          {t('settings.micShow')}
+        </button>
+      {:else}
+        <button
+          class="btn small primary"
+          onclick={() => app.updateSettings({ mic: 'on', micIntroSeen: true })}
+        >
+          {t('settings.micEnable')}
+        </button>
+      {/if}
+    </div>
   {/if}
 </section>
 

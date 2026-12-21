@@ -5,6 +5,8 @@
   import { app } from '../state/app.svelte';
   import Sheet from './Sheet.svelte';
   import AiCompare from './AiCompare.svelte';
+  import MicButton from './MicButton.svelte';
+  import { appendDictation } from '../../speech/dictation';
   import { AI_PROVIDERS } from '../../ai/providers';
   import { simulatedSuggestion } from '../../ai/simulated';
   import { suggestWithProvider } from '../../ai/suggest';
@@ -110,15 +112,18 @@
   <form id="task-form" class="form" onsubmit={save}>
     <label class="field">
       <span>{t('form.title')}</span>
-      <!-- svelte-ignore a11y_autofocus -->
-      <input
-        class="input title"
-        bind:value={title}
-        placeholder={t('form.titlePlaceholder')}
-        autofocus={!initial}
-        aria-invalid={submitted && !title.trim()}
-        maxlength="200"
-      />
+      <span class="with-mic">
+        <!-- svelte-ignore a11y_autofocus -->
+        <input
+          class="input title"
+          bind:value={title}
+          placeholder={t('form.titlePlaceholder')}
+          autofocus={!initial}
+          aria-invalid={submitted && !title.trim()}
+          maxlength="200"
+        />
+        <MicButton ontext={(x) => (title = appendDictation(title, x))} />
+      </span>
       {#if submitted && !title.trim()}<small class="err">{t('form.titleRequired')}</small>{/if}
     </label>
 
@@ -250,6 +255,12 @@
 
   .err {
     color: var(--danger);
+  }
+
+  .with-mic {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
   }
 
   .ai-line {

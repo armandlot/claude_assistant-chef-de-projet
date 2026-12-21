@@ -9,11 +9,18 @@
   import Today from './pages/Today.svelte';
   import Tasks from './pages/Tasks.svelte';
   import Settings from './pages/Settings.svelte';
+  import MicConsentDialog from './components/MicConsentDialog.svelte';
+  import { dictationSupported } from '../speech/dictation';
+
+  // First-run introduction to dictation (real app only, so the demo opens straight on the day).
+  let micIntro = $state(false);
 
   onMount(() => {
     void (async () => {
       await app.init(window.location);
       if (app.demo) await app.connectCalendar(new DemoCalendar(app.db));
+      else if (dictationSupported() && app.settings.mic === 'off' && !app.settings.micIntroSeen)
+        micIntro = true;
     })();
     const onHash = () => (app.route = routeFromHash(window.location.hash));
     window.addEventListener('hashchange', onHash);
@@ -45,6 +52,9 @@
   <BottomNav />
   {#if app.editing}
     <TaskSheet taskId={app.editing === 'new' ? null : app.editing} />
+  {/if}
+  {#if micIntro}
+    <MicConsentDialog intro onclose={() => (micIntro = false)} />
   {/if}
 {:else}
   <p class="loading muted">{t('common.loading')}</p>

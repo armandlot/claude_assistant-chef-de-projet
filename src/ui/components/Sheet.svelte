@@ -1,4 +1,16 @@
+<script lang="ts" module>
+  // Stack of open sheets, so Escape only closes the topmost one (dialogs can open over the form).
+  const stack: symbol[] = [];
+
+  /** Moves the sheet to <body> so a sheet opened from inside another is never clipped by it. */
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+</script>
+
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import type { Snippet } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
 
@@ -9,34 +21,52 @@
     footer,
   }: { title: string; onclose: () => void; children: Snippet; footer?: Snippet } = $props();
 
+  const me = Symbol('sheet');
+  stack.push(me);
+  onDestroy(() => stack.splice(stack.indexOf(me), 1));
+
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape') onclose();
+    if (e.key === 'Escape' && stack[stack.length - 1] === me) onclose();
   }
 </script>
 
 <svelte:window {onkeydown} />
 
-<div class="backdrop" onclick={onclose} aria-hidden="true"></div>
-<div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
-  <header>
-    <h2>{title}</h2>
-    <button class="btn ghost small" onclick={onclose} aria-label={t('common.close')}>✕</button>
-  </header>
-  <div class="body">{@render children()}</div>
-  {#if footer}<footer>{@render footer()}</footer>{/if}
+<div class="layer" use:portal>
+  <div class="backdrop" onclick={onclose} aria-hidden="true"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
+    <header>
+      <h2>{title}</h2>
+      <button
+        type="button"
+        class="btn ghost small"
+        onclick={onclose}
+        aria-label={t('common.close')}
+      >
+        ✕
+      </button>
+    </header>
+    <div class="body">{@render children()}</div>
+    {#if footer}<footer>{@render footer()}</footer>{/if}
+  </div>
 </div>
 
 <style>
+  /* Each sheet is its own layer, so a sheet opened later fully covers the earlier one. */
+  .layer {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+  }
+
   .backdrop {
     position: fixed;
     inset: 0;
     background: rgb(23 32 43 / 38%);
-    z-index: 40;
   }
 
   .sheet {
     position: fixed;
-    z-index: 41;
     left: 50%;
     bottom: 0;
     transform: translateX(-50%);

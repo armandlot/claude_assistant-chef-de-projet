@@ -93,3 +93,21 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Decision (PO):** The form shows "What you wrote" next to "AI suggests" for title, type and
   priority, with per-field "Use" buttons and one-click "Use suggestion" / "Keep mine".
 - **Why:** The user stays the author. It also makes the AI's value visible at a glance in the demo.
+
+## 011. Voice dictation is opt-in and can be hidden forever
+
+- **Decision (PO):** Web Speech API only. The microphone is visible but greyed out by default; any tap
+  opens a consent dialog (enable / cancel / hide forever). A first-run dialog introduces it in the
+  real app (not in the demo, which must open straight on the day). Unsupported browsers never see
+  the button. Settings can turn it off or bring it back.
+- **Alternatives:** On-device speech models (large download); no dictation.
+- **Why:** In Chrome the browser streams audio to Google for transcription. That is a third party the
+  user did not choose, so it needs explicit, informed consent, and a permanent "no".
+
+## 012. Sheets are portalled to `<body>`, one stacking layer each
+
+- **Decision (Claude):** Every bottom sheet is moved to `<body>` and wrapped in its own fixed layer;
+  Escape closes only the topmost sheet.
+- **Why:** The consent dialog opens from inside the task form. Rendered in place, it was clipped by the
+  form sheet's transform and Escape closed both, losing the draft. Found while testing the flow in
+  Chromium with Playwright.
