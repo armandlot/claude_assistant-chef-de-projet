@@ -17,11 +17,13 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
+        id: 'po-pocket',
         name: 'PO Pocket',
         short_name: 'PO Pocket',
         description:
           'A pocket daily planner for Product Owners: tasks, meetings and protected time.',
         lang: 'en',
+        categories: ['productivity', 'business'],
         start_url: '.',
         scope: '.',
         display: 'standalone',
