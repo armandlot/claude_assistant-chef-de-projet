@@ -1,0 +1,466 @@
+<script lang="ts">
+  import { DEFAULT_TASK_TYPES } from '../../domain/defaults';
+  import type { Language, Weekday } from '../../domain/types';
+  import { TASK_CONNECTORS } from '../../connectors/tasks/registry';
+  import { createGoogleCalendar, googleCalendarAvailable } from '../../calendar/google';
+  import { exportData, importData, ImportError, parseExport } from '../../storage/exchange';
+  import { newId } from '../../storage/repo';
+  import { t } from '../../i18n/i18n.svelte';
+  import { app } from '../state/app.svelte';
+  import TimeInput from '../components/TimeInput.svelte';
+
+  const s = app.settings;
+  const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
+  let notice = $state<string | null>(null);
+
+  const save = () => app.persistSettings();
+  const saveTypes = () => app.updateTaskTypes(app.taskTypes);
+
+  function flash(message: string) {
+    notice = message;
+    setTimeout(() => (notice = null), 2500);
+  }
+
+  function toggleDay(rangeIndex: number, day: Weekday) {
+    const r = app.settings.protectedRanges[rangeIndex];
+    if (!r) return;
+    r.weekdays = r.weekdays.includes(day)
+      ? r.weekdays.filter((d) => d !== day)
+      : [...r.weekdays, day];
+    void save();
+  }
+
+  function addRange() {
+    app.settings.protectedRanges.push({
+      id: newId(),
+      label: '',
+      start: 12 * 60,
+      end: 13 * 60,
+      weekdays: [1, 2, 3, 4, 5],
+    });
+    void save();
+  }
+
+  function addType() {
+    app.taskTypes.push({ id: newId(), name: '', durationMin: app.settings.defaultDurationMin });
+    void saveTypes();
+  }
+
+  async function exportJson() {
+    const data = await exportData(app.db);
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `po-pocket-${app.today}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function importJson(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    try {
+      const parsed = parseExport(await file.text());
+      if (!confirm(t('settings.importConfirm'))) return;
+      await importData(app.db, parsed);
+      await app.reload();
+      flash(t('settings.importDone'));
+    } catch (err) {
+      flash(
+        t('settings.importError', {
+          reason: err instanceof ImportError ? err.message : String(err),
+        }),
+      );
+    }
+  }
+
+  async function deleteAll() {
+    if (confirm(t('settings.deleteConfirm'))) await app.wipeAll();
+  }
+
+  async function connectGoogle() {
+    const provider = createGoogleCalendar();
+    if (provider) await app.connectCalendar(provider);
+  }
+</script>
+
+<header class="head"><h1>{t('settings.title')}</h1></header>
+
+{#if notice}<p class="notice" role="status">{notice}</p>{/if}
+
+<section class="card sec">
+  <h2>{t('settings.language')}</h2>
+  <div class="chips">
+    {#each [['en', 'English'], ['fr', 'Français']] as [code, name] (code)}
+      <button
+        class="chip"
+        aria-pressed={s.language === code}
+        onclick={() => app.updateSettings({ language: code as Language })}
+      >
+        {name}
+      </button>
+    {/each}
+  </div>
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.planning')}</h2>
+  <label class="row">
+    <span>{t('settings.defaultDuration')}</span>
+    <span class="num">
+      <input
+        class="input"
+        type="number"
+        min="5"
+        max="480"
+        step="5"
+        bind:value={app.settings.defaultDurationMin}
+        onchange={save}
+      /> min
+    </span>
+  </label>
+  <label class="row">
+    <span>{t('settings.buffer')}</span>
+    <span class="num">
+      <input
+        class="input"
+        type="number"
+        min="0"
+        max="60"
+        step="5"
+        bind:value={app.settings.bufferAfterMeetingMin}
+        onchange={save}
+      /> min
+    </span>
+  </label>
+  <div class="row">
+    <span>{t('settings.workHours')}</span>
+    <span class="num">
+      <TimeInput
+        label={t('settings.from')}
+        value={s.workStart}
+        onchange={(m) => app.updateSettings({ workStart: m })}
+      />
+      –
+      <TimeInput
+        label={t('settings.to')}
+        value={s.workEnd}
+        onchange={(m) => app.updateSettings({ workEnd: m })}
+      />
+    </span>
+  </div>
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.protected')}</h2>
+  <p class="faint">{t('settings.protectedHint')}</p>
+  {#each app.settings.protectedRanges as range, i (range.id)}
+    <div class="sub">
+      <div class="line">
+        <input
+          class="input"
+          placeholder={t('settings.protectedLabel')}
+          aria-label={t('settings.protectedLabel')}
+          bind:value={range.label}
+          onchange={save}
+        />
+        <button
+          class="btn small ghost"
+          onclick={() => {
+            app.settings.protectedRanges.splice(i, 1);
+            save();
+          }}
+          aria-label={t('common.remove')}
+        >
+          ✕
+        </button>
+      </div>
+      <div class="line">
+        <TimeInput
+          label={t('settings.from')}
+          value={range.start}
+          onchange={(m) => {
+            range.start = m;
+            save();
+          }}
+        />
+        –
+        <TimeInput
+          label={t('settings.to')}
+          value={range.end}
+          onchange={(m) => {
+            range.end = m;
+            save();
+          }}
+        />
+      </div>
+      <div class="chips days">
+        {#each WEEKDAYS as d (d)}
+          <button
+            class="chip day"
+            aria-pressed={range.weekdays.includes(d)}
+            onclick={() => toggleDay(i, d)}
+          >
+            {t(`weekday.short.${d}`)}
+          </button>
+        {/each}
+      </div>
+    </div>
+  {/each}
+  <button class="btn small" onclick={addRange}>+ {t('settings.addProtected')}</button>
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.types')}</h2>
+  <p class="faint">{t('settings.typesHint')}</p>
+  {#each app.taskTypes as type, i (type.id)}
+    <div class="line">
+      <input
+        class="input"
+        aria-label={t('settings.typeName')}
+        bind:value={type.name}
+        onchange={saveTypes}
+      />
+      <span class="num">
+        <input
+          class="input"
+          type="number"
+          min="5"
+          max="480"
+          step="5"
+          aria-label="min"
+          bind:value={type.durationMin}
+          onchange={saveTypes}
+        /> min
+      </span>
+      <button
+        class="btn small ghost"
+        disabled={app.taskTypes.length <= 1}
+        onclick={() => {
+          app.taskTypes.splice(i, 1);
+          saveTypes();
+        }}
+        aria-label={t('common.remove')}
+      >
+        ✕
+      </button>
+    </div>
+  {/each}
+  <div class="line">
+    <button class="btn small" onclick={addType}>+ {t('settings.addType')}</button>
+    <button
+      class="btn small ghost"
+      onclick={() => app.updateTaskTypes(structuredClone(DEFAULT_TASK_TYPES))}
+    >
+      {t('settings.resetTypes')}
+    </button>
+  </div>
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.legend')}</h2>
+  <p class="faint">{t('settings.legendHint')}</p>
+  {#each app.settings.legend as entry, i (i)}
+    <div class="line">
+      <input
+        class="input code"
+        maxlength="12"
+        aria-label={t('settings.code')}
+        placeholder={t('settings.code')}
+        bind:value={entry.code}
+        onchange={save}
+      />
+      <input
+        class="input"
+        aria-label={t('settings.meaning')}
+        placeholder={t('settings.meaning')}
+        bind:value={entry.meaning}
+        onchange={save}
+      />
+      <button
+        class="btn small ghost"
+        onclick={() => {
+          app.settings.legend.splice(i, 1);
+          save();
+        }}
+        aria-label={t('common.remove')}
+      >
+        ✕
+      </button>
+    </div>
+  {/each}
+  <button
+    class="btn small"
+    onclick={() => {
+      app.settings.legend.push({ code: `P${app.settings.legend.length + 1}`, meaning: '' });
+      save();
+    }}
+  >
+    + {t('settings.addCode')}
+  </button>
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.calendar')}</h2>
+  <p class="faint">{t('settings.calendarHint')}</p>
+  {#if app.calendarConnected && app.calendar}
+    <p>
+      {t('today.connectedTo', {
+        name: app.calendar.simulated ? t('demo.simulatedCalendar') : app.calendar.label,
+      })}
+    </p>
+    <button class="btn small" onclick={() => app.disconnectCalendar()}>
+      {t('today.disconnect')}
+    </button>
+  {:else if googleCalendarAvailable()}
+    <button class="btn small primary" onclick={connectGoogle}>{t('settings.connect')}</button>
+  {:else}
+    <p class="faint">{t('settings.calendarNotConfigured')}</p>
+  {/if}
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.connectors')}</h2>
+  <p class="faint">{t('settings.connectorsHint')}</p>
+  <div class="connectors" role="radiogroup" aria-label={t('settings.connectors')}>
+    {#each TASK_CONNECTORS as c (c.id)}
+      <label class={['connector', { soon: c.status !== 'available' }]}>
+        <input
+          type="radio"
+          name="connector"
+          value={c.id}
+          checked={s.taskConnector === c.id}
+          disabled={c.status !== 'available'}
+          onchange={() => app.updateSettings({ taskConnector: c.id })}
+        />
+        <span>{c.id === 'internal' ? t('settings.connector.internal') : c.name}</span>
+        {#if c.status !== 'available'}<em class="soon-tag">{t('common.comingSoon')}</em>{/if}
+      </label>
+    {/each}
+  </div>
+</section>
+
+<section class="card sec">
+  <h2>{t('settings.data')}</h2>
+  <p class="faint">{t('settings.dataHint')}</p>
+  <div class="line wrap">
+    <button class="btn small" onclick={exportJson}>{t('settings.export')}</button>
+    <label class="btn small">
+      {t('settings.import')}
+      <input class="sr-only" type="file" accept="application/json,.json" onchange={importJson} />
+    </label>
+    <button class="btn small danger" onclick={deleteAll}>{t('settings.deleteAll')}</button>
+  </div>
+  <p class="faint">{t('settings.exportNote')}</p>
+</section>
+
+<p class="faint version">
+  PO Pocket · v{__APP_VERSION__} · <a href="https://github.com/armandlot/po-pocket">GitHub</a>
+</p>
+
+<style>
+  .head {
+    margin: 0.5rem 0 1rem;
+  }
+
+  .sec {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .sec p {
+    margin: 0;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .num {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .num input[type='number'] {
+    width: 5rem;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .line.wrap {
+    flex-wrap: wrap;
+  }
+
+  .sub {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+
+  .days {
+    gap: 0.3rem;
+  }
+
+  .day {
+    min-width: 2.4rem;
+    padding: 0.3rem 0.4rem;
+  }
+
+  .code {
+    width: 5.5rem;
+    flex: none;
+  }
+
+  .connectors {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .connector {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .connector.soon {
+    color: var(--ink-3);
+  }
+
+  .soon-tag {
+    font-style: normal;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #eceae3;
+    padding: 0.1rem 0.45rem;
+    border-radius: 6px;
+  }
+
+  .notice {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 5;
+    background: var(--brand);
+    color: #fff;
+    padding: 0.5rem 0.9rem;
+    border-radius: 10px;
+  }
+
+  .version {
+    text-align: center;
+  }
+</style>
