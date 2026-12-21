@@ -58,3 +58,13 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Alternatives:** Hand-written service worker.
 - **Why:** Less code to get right, and the manifest is already what a future Android TWA wrapper
   (Bubblewrap) expects. Icons are generated from the SVG logo by `scripts/generate-icons.cjs`.
+
+## 008. JSON export never contains the AI key
+
+- **Decision (Claude):** Export includes tasks, task types and settings (including the private
+  legend, which stays on the user's own device) but strips the AI API key. Import replaces all data
+  and keeps the key already stored locally. The file is validated and versioned
+  (`format: po-pocket-export`, `version`).
+- **Alternatives:** Export everything; or encrypt the export.
+- **Why:** Export files get emailed and dropped in shared drives. A leaked key costs money; re-pasting
+  a key is cheap. Encryption would add friction for a v1 backup feature.
