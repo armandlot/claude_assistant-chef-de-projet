@@ -1,0 +1,94 @@
+/** A calendar day in local time, formatted `YYYY-MM-DD`. */
+export type DateStr = string;
+/** Minutes since local midnight (0 to 1440). */
+export type Minutes = number;
+
+/** Half-open interval `[start, end)` in minutes since local midnight. */
+export interface Interval {
+  start: Minutes;
+  end: Minutes;
+}
+
+export interface TaskType {
+  id: string;
+  name: string;
+  /** Default slot length for tasks of this type, so the user never types a duration. */
+  durationMin: number;
+}
+
+export interface ScheduledSlot {
+  date: DateStr;
+  start: Minutes;
+  end: Minutes;
+  /** Id of the calendar event written for this slot, when a calendar is connected. */
+  eventId?: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description?: string;
+  typeId: string;
+  /** The date by which the task absolutely must be done. */
+  dueDate: DateStr;
+  startDate?: DateStr;
+  important: boolean;
+  urgent: boolean;
+  done: boolean;
+  createdAt: number;
+  scheduled?: ScheduledSlot;
+}
+
+/** 0 = Sunday ... 6 = Saturday, like `Date.prototype.getDay()`. */
+export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface ProtectedRange {
+  id: string;
+  /** Private label, shown only on this device (e.g. "Lunch"). */
+  label: string;
+  start: Minutes;
+  end: Minutes;
+  weekdays: Weekday[];
+}
+
+/** One entry of the private legend: the code goes to the calendar, the meaning never does. */
+export interface LegendEntry {
+  code: string;
+  meaning: string;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  start: Minutes;
+  end: Minutes;
+  /** True for events PO Pocket booked itself (tasks or personal slots). */
+  bookedByApp?: boolean;
+  allDay?: boolean;
+}
+
+export type Language = 'en' | 'fr';
+export type MicState = 'off' | 'on' | 'hidden';
+export type AiProviderId = 'openai' | 'anthropic' | 'gemini' | 'mistral';
+
+export interface AiSettings {
+  provider: AiProviderId;
+  /** Stored only in this browser; sent only to the chosen provider. */
+  apiKey: string;
+  /** Optional model override; each provider has a small default. */
+  model?: string;
+}
+
+export interface Settings {
+  language: Language;
+  defaultDurationMin: number;
+  bufferAfterMeetingMin: number;
+  workStart: Minutes;
+  workEnd: Minutes;
+  protectedRanges: ProtectedRange[];
+  legend: LegendEntry[];
+  taskConnector: string;
+  mic: MicState;
+  micIntroSeen: boolean;
+  ai?: AiSettings;
+}
