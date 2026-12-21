@@ -68,3 +68,28 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Alternatives:** Export everything; or encrypt the export.
 - **Why:** Export files get emailed and dropped in shared drives. A leaked key costs money; re-pasting
   a key is cheap. Encryption would add friction for a v1 backup feature.
+
+## 009. Bring-your-own-key AI, called directly from the browser
+
+- **Decision (PO, design by Claude):** One `AiProvider` object per vendor (OpenAI, Anthropic,
+  Gemini, Mistral) that only builds an HTTP request and extracts the answer; a single
+  `suggestWithProvider` performs the call. The key lives in IndexedDB on this device. Without a key,
+  a local heuristic produces suggestions labelled **Simulated**. There is no default key, no proxy and
+  no fallback to the author's quota anywhere in the code.
+- **Alternatives:** A serverless proxy holding a shared key (cost, abuse, privacy); vendor SDKs
+  (heavier, some refuse to run in browsers without opt-in flags).
+- **Why:** Zero infrastructure, the user controls cost and data, and adding a provider is one object.
+  Input is one task, truncated (title + 500 chars of notes + type names), so each call costs a few
+  hundred tokens.
+- **CORS, checked from the build environment (Dec 2026) with real preflight requests:**
+  Anthropic answers `access-control-allow-origin: *` and requires the
+  `anthropic-dangerous-direct-browser-access: true` header (sent). Gemini allows the origin with the
+  `x-goog-api-key` header (the key never goes in the URL). OpenAI and Mistral could not be probed
+  from the sandbox (network policy); OpenAI is commonly used from browsers, Mistral is unconfirmed.
+  The app reports a clear "blocked by the browser (CORS)" error if a call is refused.
+
+## 010. AI suggestions are shown side by side, never applied silently
+
+- **Decision (PO):** The form shows "What you wrote" next to "AI suggests" for title, type and
+  priority, with per-field "Use" buttons and one-click "Use suggestion" / "Keep mine".
+- **Why:** The user stays the author. It also makes the AI's value visible at a glance in the demo.

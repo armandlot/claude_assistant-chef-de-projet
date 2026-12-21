@@ -8,6 +8,8 @@
   import { t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
   import TimeInput from '../components/TimeInput.svelte';
+  import { AI_PROVIDERS, AI_PROVIDER_LIST } from '../../ai/providers';
+  import type { AiProviderId } from '../../domain/types';
 
   const s = app.settings;
   const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 0];
@@ -77,6 +79,29 @@
 
   async function deleteAll() {
     if (confirm(t('settings.deleteConfirm'))) await app.wipeAll();
+  }
+
+  // ---- AI (bring your own key) ----
+  let aiProvider = $state<AiProviderId>(app.settings.ai?.provider ?? 'openai');
+  let aiKey = $state(app.settings.ai?.apiKey ?? '');
+  let aiModel = $state(app.settings.ai?.model ?? '');
+  const providerInfo = $derived(AI_PROVIDERS[aiProvider]);
+
+  function saveAi() {
+    if (!aiKey.trim()) {
+      const { ai: _ai, ...rest } = $state.snapshot(app.settings);
+      app.settings = rest;
+      void app.persistSettings();
+      return;
+    }
+    void app.updateSettings({
+      ai: { provider: aiProvider, apiKey: aiKey.trim(), model: aiModel.trim() || undefined },
+    });
+  }
+
+  function removeKey() {
+    aiKey = '';
+    saveAi();
   }
 
   async function connectGoogle() {
@@ -341,6 +366,56 @@
   </div>
 </section>
 
+<section class="card sec" id="ai">
+  <h2>{t('settings.ai')}</h2>
+  <p class="faint">{t('settings.aiHint')}</p>
+  <label class="field">
+    <span>{t('settings.aiProvider')}</span>
+    <select class="input" bind:value={aiProvider} onchange={saveAi}>
+      {#each AI_PROVIDER_LIST as p (p.id)}<option value={p.id}>{p.label}</option>{/each}
+    </select>
+  </label>
+  <label class="field">
+    <span>{t('settings.aiKey')}</span>
+    <input
+      class="input"
+      type="password"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={t('settings.aiKeyPlaceholder')}
+      bind:value={aiKey}
+      onchange={saveAi}
+    />
+  </label>
+  <label class="field">
+    <span>{t('settings.aiModel')}</span>
+    <input
+      class="input"
+      placeholder={providerInfo.defaultModel}
+      bind:value={aiModel}
+      onchange={saveAi}
+    />
+  </label>
+  <p class="warn">⚠️ {t('settings.aiWarning', { provider: providerInfo.label })}</p>
+  {#if providerInfo.browserNote}
+    <p class="faint">
+      {t('settings.aiBrowserNote', { note: providerInfo.browserNote[s.language] })}
+    </p>
+  {/if}
+  <details>
+    <summary>{t('settings.aiHowTo')}</summary>
+    <ol class="steps">
+      {#each providerInfo.keySteps[s.language] as step, i (i)}<li>{step}</li>{/each}
+    </ol>
+    <a href={providerInfo.keyUrl} target="_blank" rel="noopener noreferrer">
+      {providerInfo.keyUrl.replace('https://', '')} ↗
+    </a>
+  </details>
+  {#if app.settings.ai?.apiKey}
+    <button class="btn small danger" onclick={removeKey}>{t('settings.aiRemoveKey')}</button>
+  {/if}
+</section>
+
 <section class="card sec">
   <h2>{t('settings.data')}</h2>
   <p class="faint">{t('settings.dataHint')}</p>
@@ -458,6 +533,26 @@
     color: #fff;
     padding: 0.5rem 0.9rem;
     border-radius: 10px;
+  }
+
+  .warn {
+    font-size: 0.85rem;
+    background: #fff6e5;
+    border: 1px solid #f1d9a8;
+    border-radius: 10px;
+    padding: 0.5rem 0.7rem;
+  }
+
+  details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--brand-2);
+  }
+
+  .steps {
+    margin: 0.5rem 0;
+    padding-left: 1.3rem;
+    font-size: 0.9rem;
   }
 
   .version {

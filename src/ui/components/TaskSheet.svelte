@@ -4,6 +4,11 @@
   import { formatDuration, t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
   import Sheet from './Sheet.svelte';
+  import AiCompare from './AiCompare.svelte';
+  import { AI_PROVIDERS } from '../../ai/providers';
+  import { simulatedSuggestion } from '../../ai/simulated';
+  import { suggestWithProvider } from '../../ai/suggest';
+  import type { Suggestion } from '../../ai/types';
 
   let { taskId }: { taskId: string | null } = $props();
 
@@ -21,6 +26,45 @@
   let submitted = $state(false);
 
   const quadrant = $derived(quadrantOf(important, urgent));
+
+  // ---- AI review: on demand, one task, never overwrites silently ----
+  const aiSettings = $derived(app.settings.ai?.apiKey ? app.settings.ai : undefined);
+  let suggestion = $state<Suggestion | null>(null);
+  let aiBusy = $state(false);
+  let aiError = $state<string | null>(null);
+
+  async function review() {
+    if (!title.trim()) {
+      submitted = true;
+      return;
+    }
+    aiBusy = true;
+    aiError = null;
+    const input = {
+      title,
+      description,
+      types: app.taskTypes.map(({ id, name }) => ({ id, name })),
+      language: app.settings.language,
+    };
+    try {
+      suggestion = aiSettings
+        ? await suggestWithProvider($state.snapshot(aiSettings), input)
+        : simulatedSuggestion(input);
+    } catch (e) {
+      aiError = e instanceof Error ? e.message : String(e);
+    } finally {
+      aiBusy = false;
+    }
+  }
+
+  function applySuggestion(
+    patch: Partial<{ title: string; typeId: string; important: boolean; urgent: boolean }>,
+  ) {
+    if (patch.title !== undefined) title = patch.title;
+    if (patch.typeId !== undefined) typeId = patch.typeId;
+    if (patch.important !== undefined) important = patch.important;
+    if (patch.urgent !== undefined) urgent = patch.urgent;
+  }
 
   const dueShortcuts = $derived.by(() => {
     const today = app.today;
@@ -77,6 +121,31 @@
       />
       {#if submitted && !title.trim()}<small class="err">{t('form.titleRequired')}</small>{/if}
     </label>
+
+    {#if suggestion}
+      <AiCompare
+        mine={{ title, typeId, important, urgent }}
+        {suggestion}
+        providerLabel={aiSettings ? AI_PROVIDERS[aiSettings.provider].label : 'AI'}
+        simulated={!aiSettings}
+        onapply={applySuggestion}
+        ondismiss={() => (suggestion = null)}
+      />
+    {:else}
+      <div class="ai-line">
+        <button
+          type="button"
+          class="btn small ai"
+          onclick={review}
+          disabled={aiBusy || !title.trim()}
+        >
+          ✨ {aiBusy ? t('ai.reviewing') : aiSettings ? t('ai.review') : t('ai.reviewSimulated')}
+        </button>
+        {#if aiError}<small class="err" role="alert">
+            {t('ai.error', { message: aiError })}
+          </small>{/if}
+      </div>
+    {/if}
 
     <div class="field" role="group" aria-label={t('form.type')}>
       <span class="label">{t('form.type')}</span>
@@ -181,6 +250,18 @@
 
   .err {
     color: var(--danger);
+  }
+
+  .ai-line {
+    display: grid;
+    gap: 0.3rem;
+    justify-items: start;
+  }
+
+  .ai {
+    color: #5b21b6;
+    border-color: #d9cdf3;
+    background: #f6f3fe;
   }
 
   .date {
