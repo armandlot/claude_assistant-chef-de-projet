@@ -20,13 +20,15 @@ export interface ExportFile {
   exportedAt: string;
   tasks: Task[];
   taskTypes: TaskType[];
-  /** The AI key is deliberately left out: an export file is easy to share by mistake. */
-  settings: Omit<Settings, 'ai'> & { ai?: Omit<NonNullable<Settings['ai']>, 'apiKey'> };
+  /** The AI key and the calendar link are left out: an export file is easy to share by mistake. */
+  settings: Omit<Settings, 'ai' | 'calendarLink'> & {
+    ai?: Omit<NonNullable<Settings['ai']>, 'apiKey'>;
+  };
 }
 
 export async function exportData(db: Db, now = new Date()): Promise<ExportFile> {
   const settings = await loadSettings(db);
-  const { ai, ...rest } = settings;
+  const { ai, calendarLink: _calendarLink, ...rest } = settings;
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -87,8 +89,8 @@ export function parseExport(text: string): ExportFile {
 }
 
 /**
- * Replaces all local data with the file's content. The current AI key is kept, since exports
- * never contain one.
+ * Replaces all local data with the file's content. The current AI key and calendar link are kept,
+ * since exports never contain them.
  */
 export async function importData(db: Db, file: ExportFile): Promise<void> {
   const current = await loadSettings(db);
@@ -101,6 +103,8 @@ export async function importData(db: Db, file: ExportFile): Promise<void> {
       : undefined,
   };
   if (!settings.ai) delete settings.ai;
+  delete settings.calendarLink;
+  if (current.calendarLink) settings.calendarLink = current.calendarLink;
   await wipe(db);
   await saveTaskTypes(db, file.taskTypes);
   await db.put('kv', true, 'typesSeeded');

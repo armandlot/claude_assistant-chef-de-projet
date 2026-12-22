@@ -40,8 +40,6 @@ export const en = {
   'today.connectedTo': 'Connected to {name}',
   'today.disconnect': 'Disconnect',
   'today.refresh': 'Refresh',
-  'today.calendarUnavailable':
-    'Calendar connection is not configured on this deployment. Try the demo to see it in action.',
   'today.book': 'Book',
   'today.unbook': 'Unbook',
   'today.bookedAt': 'Booked {time}',
@@ -67,26 +65,58 @@ export const en = {
     'Google did not grant access to your calendar. If the app is in test mode, check that your account is listed as a test user.',
   'calendar.error.unreachable': 'Could not reach Google. Check your connection and try again.',
 
-  'guide.google.title': 'How to connect your Google account',
-  'guide.google.step1': 'Tap “Sync with my calendar”. Google’s sign-in page opens.',
-  'guide.google.step2': 'Choose the Google account that holds your work calendar.',
-  'guide.google.step3':
-    'If Google says it “hasn’t verified this app”, tap “Continue”. This is normal while the app is in test mode.',
-  'guide.google.step4':
-    'Allow access to your calendar events. If there is a checkbox, tick it, otherwise nothing can be read.',
-  'guide.google.step5':
-    'You are back in PO Pocket: meetings and free slots appear under “Your day”. Tap “Book” on a task to put it in a free slot.',
-  'guide.google.note':
-    'Access lasts one hour and is kept only in memory. When it expires, or after reopening the app, tap Sync again: Google remembers your choice, so it takes a second. “Disconnect” revokes access.',
-  'guide.google.ownerTitle': 'Set up for this deployment (owner, once)',
-  'guide.google.owner1': 'In Google Cloud Console, enable the Google Calendar API.',
-  'guide.google.owner2':
-    'In Google Auth Platform, choose External, keep Testing, add your account as a test user and add the calendar.events scope.',
-  'guide.google.owner3':
-    'Create a Web application client. Add this app’s address under Authorized JavaScript origins (no trailing slash) and Authorized redirect URIs (with a trailing slash): {origin}',
-  'guide.google.owner4':
-    'Set the client ID as the build variable VITE_GOOGLE_CLIENT_ID of the hosting, then redeploy.',
-  'guide.google.more': 'Full guide',
+  'calendar.error.link_access':
+    'Your link answered with a Google page instead of the calendar. In Apps Script, check the deployment: “Execute as: Me”, “Who has access: Anyone”, and that you authorized it.',
+  'calendar.error.link_key':
+    'This link belongs to a script with another key. Copy your script again, paste it in Apps Script, then Deploy → Manage deployments → Edit → Version: New version.',
+  'calendar.error.link_script':
+    'Your calendar script reported an error. Copy it again and redeploy it.',
+  'calendar.error.link_url':
+    'This is not an Apps Script web app address. It starts with https://script.google.com/ and ends with /exec.',
+
+  'link.button': 'Connect my Google Calendar',
+  'link.title': 'Connect your Google Calendar',
+  'link.intro':
+    'You create your own private link, in your own Google account. Free, about 3 minutes, done once. No one else is involved: not us, not a server.',
+  'link.computer':
+    'Easier on a computer. Open PO Pocket there, connect, then use “Copy the code for another device” to connect your phone in one paste.',
+  'link.step1': '1. Copy your script',
+  'link.step1Body':
+    'It contains a secret key made on this device. Only this app can use your link.',
+  'link.copy': 'Copy the script',
+  'link.copied': 'Copied',
+  'link.show': 'Show the script',
+  'link.hide': 'Hide',
+  'link.step2': '2. Paste it in Google Apps Script',
+  'link.step2Body':
+    'Open Apps Script with your Google account, delete the sample code, paste yours, then save (disk icon).',
+  'link.open': 'Open Google Apps Script',
+  'link.step3': '3. Deploy it',
+  'link.step3a': 'Deploy → New deployment → gear icon → Web app.',
+  'link.step3b': 'Execute as: Me. Who has access: Anyone. Then Deploy.',
+  'link.step3c':
+    'Authorize access, choose your account. Google warns that it “hasn’t verified this app”: tap Advanced → Go to the project → Allow. It is your own script, which Google never verifies.',
+  'link.step4': '4. Paste the Web app URL',
+  'link.step4Body':
+    'Copy the URL that ends with /exec and paste it here. A connection code from another device works too.',
+  'link.placeholder': 'https://script.google.com/macros/s/…/exec',
+  'link.connect': 'Connect',
+  'link.connecting': 'Checking…',
+  'link.privacy':
+    'The script reads your day’s events and only creates or deletes the events PO Pocket booked. The link and key stay on this device and are never exported. To revoke: archive the deployment or delete the project in Apps Script.',
+  'link.connected': 'Connected through your own link',
+  'link.copyCode': 'Copy the code for another device',
+  'link.codeCopied': 'Code copied. Paste it in step 4 on your other device. Keep it private.',
+  'link.reset': 'Start over with a new key',
+
+  'settings.about': 'About',
+  'settings.build': 'build',
+  'settings.checkUpdate': 'Check for updates',
+  'settings.checking': 'Checking…',
+  'settings.upToDate': 'You have the latest version.',
+  'settings.updateAvailable': 'A newer version is online ({version}, build {commit}).',
+  'settings.updateNow': 'Update now',
+  'settings.updateOffline': 'Could not check: you seem to be offline.',
 
   'tasks.title': 'All tasks',
   'tasks.open': 'Open',
@@ -206,10 +236,8 @@ export const en = {
   'settings.addCode': 'Add code',
   'settings.calendar': 'Calendar',
   'settings.calendarHint':
-    'Google Calendar, on demand. The access token stays in memory and expires within the hour; nothing is stored.',
-  'settings.calendarNotConfigured':
-    'This deployment has no Google client ID. See the README to set one up.',
-  'settings.connect': 'Connect Google Calendar',
+    'Google Calendar through your own private link: a small script in your Google account. Set up once, then it reconnects by itself.',
+  'settings.connect': 'Sign in with Google (this deployment)',
   'settings.connectors': 'Task source',
   'settings.connectorsHint': 'Where tasks are stored. More sources will plug in later.',
   'settings.connector.internal': 'This device (built in)',

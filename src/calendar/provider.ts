@@ -23,7 +23,8 @@ export interface CalendarProvider {
 }
 
 /** Known reasons a calendar connection fails; the UI shows a translated message for each. */
-export type CalendarErrorCode = 'expired' | 'denied' | 'unreachable';
+export type CalendarErrorCode =
+  'expired' | 'denied' | 'unreachable' | 'link_access' | 'link_key' | 'link_script';
 
 export class CalendarAuthError extends Error {
   constructor(

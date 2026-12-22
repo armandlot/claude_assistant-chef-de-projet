@@ -9,3 +9,7 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 declare const __APP_VERSION__: string;
+/** Short commit hash of the build ("dev" when unknown). */
+declare const __APP_COMMIT__: string;
+/** ISO time of the build. */
+declare const __APP_BUILT_AT__: string;

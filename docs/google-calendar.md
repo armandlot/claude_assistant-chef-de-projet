@@ -1,88 +1,89 @@
 # Connect your Google Calendar
 
 PO Pocket reads your meetings for the day and writes the slots you book back into your calendar.
-It talks to Google directly from your browser or phone. There is no PO Pocket server in between.
+Each user connects **their own** Google account through **their own private link**. Nobody else is
+involved: no app owner to ask, no Google Cloud project, no invitation list, no server of ours, no
+setting to fill in on the hosting.
 
-## For users: connect your account (1 minute)
+## How it works in one paragraph
 
-Works the same in a browser tab and in the app installed on your phone's home screen.
+You install a small script (about 60 lines, shown in full in the app) in **your** Google account,
+with Google Apps Script. Google runs it for you, under your own authorization, and gives it a private
+web address. The app generates a random secret key, which is written into your copy of the script, and
+keeps the address and key on your device. Only an app holding that key can use your link. You can
+read the script, change it, or delete it at any time.
 
-1. Open **Today** and tap **Sync with my calendar** (or **Settings → Calendar → Connect Google
-   Calendar**). Google's sign-in page opens.
-2. Choose the Google account that holds your work calendar.
-3. If Google says it **"hasn't verified this app"**, tap **Continue**. This is normal while the app is
-   in test mode: only accounts listed as test users get this far.
-4. Allow access to your calendar events. If Google shows a checkbox for it, **tick it**, otherwise the
-   app cannot read anything.
-5. You are back in PO Pocket. Your meetings and free slots appear under **Your day**. Tap **Book** on a
-   task, then a free slot: the event is written to your calendar.
+## Set it up (about 3 minutes, once)
 
-**Good to know**
+Easier on a computer: connect there, then connect your phone with one paste (see below).
 
-- Access lasts **one hour** and is kept **only in memory**: no refresh token, nothing stored. When it
-  expires, or after you reopen the app, tap **Sync with my calendar** again. Google remembers your
-  choice, so it takes a second.
-- **Disconnect** revokes access right away. You can also remove it any time at
-  <https://myaccount.google.com/permissions>.
-- Personal slots are written as `Busy · <code>`. The meaning of your codes never leaves the device.
-- The app only asks for `calendar.events`: read your events and create or delete the ones it books. It
-  cannot read your contacts, email or other Google data.
+1. In PO Pocket, tap **Sync with my calendar** (Today) or **Connect my Google Calendar** (Settings).
+2. **Copy the script.** Tap **Copy the script**. It already contains your secret key.
+3. **Paste it in Apps Script.** Tap **Open Google Apps Script** (or go to
+   <https://script.google.com/create>), signed in with the Google account that holds your calendar.
+   Delete the sample code, paste yours, then save (disk icon).
+4. **Deploy it.**
+   1. **Deploy → New deployment**, then the gear icon → **Web app**.
+   2. **Execute as: Me.** **Who has access: Anyone.** Then **Deploy**.
+   3. **Authorize access** and choose your account. Google warns that it "hasn't verified this app":
+      choose **Advanced → Go to (your project) → Allow**. This is your own script; Google never
+      verifies scripts that people write for themselves.
+5. **Paste the address.** Copy the **Web app URL** (it ends with `/exec`), paste it in the app, then
+   tap **Connect**. Your meetings and free slots appear under **Your day**.
 
-**If something goes wrong**
+From then on the app reconnects by itself each time you open it. There is no hourly sign-in.
 
-| Message                                  | What to do                                                                                                                                 |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| "Google did not grant access…"           | You declined, or the account is not a test user. Ask the owner to add your Google account under **Audience → Test users**, then try again. |
-| "Your calendar session has expired…"     | Normal after one hour. Tap **Sync with my calendar**.                                                                                      |
-| "Could not reach Google…"                | Check your connection.                                                                                                                     |
-| Google shows `redirect_uri_mismatch`     | The owner must add the app's exact address, **with** the trailing `/`, under **Authorized redirect URIs** (step 4 below).                  |
-| No "Sync with my calendar" button at all | This deployment has no Google client ID yet. The app shows the owner's setup steps instead; see below.                                     |
+### Your phone (or any other device)
 
-## For the owner: set up a deployment (once, about 10 minutes)
+On the device that is already connected: **Settings → Calendar → Copy the code for another device**.
+Send it to yourself, then paste it at step 5 on the other device. The code is the address plus the
+key: keep it private, like a password.
 
-Google requires every app that reads a calendar to declare an OAuth **client ID**. It is free and
-public (not a secret). Without it, the app hides the Google option and keeps working.
+## Why "Who has access: Anyone"?
 
-1. **Project and API.** In [Google Cloud Console](https://console.cloud.google.com/), create a project
-   (e.g. "PO Pocket"). In **APIs & Services → Library**, enable **Google Calendar API**.
-2. **Consent screen.** In **Google Auth Platform**:
-   - **Branding:** app name and your support email.
-   - **Audience:** **External**, keep the app in **Testing**, and add every Google account that will
-     connect under **Test users** (up to 100).
-   - **Data access:** add the scope `https://www.googleapis.com/auth/calendar.events`.
-3. **Client.** **Clients → Create client → Web application**.
-4. **Addresses.** Use the app's address exactly as the browser shows it (e.g.
-   `https://po-pocket.<account>.workers.dev`):
-   - **Authorized JavaScript origins:** the address **without** a trailing slash, plus
-     `http://localhost:5173` for development.
-   - **Authorized redirect URIs:** the same addresses **with** a trailing slash,
-     `https://po-pocket.<account>.workers.dev/` and `http://localhost:5173/`.
+The app calls your script directly from the browser, without your Google cookies. "Anyone" means
+Google does not ask for a Google sign-in on each call. **What protects your calendar is the secret
+key**: the script answers nothing without it. Anyone who has neither the address nor the key can do
+nothing; together, they are what grants access, so keep them private.
 
-   Add a custom domain the same way if you use one. Changes can take a few minutes to apply.
+## What the script can do
 
-5. **Client ID in the build.** Copy the client ID (it ends with `.apps.googleusercontent.com`).
-   - **Cloudflare:** in your Worker, **Settings → Build → Variables and secrets**, add
-     `VITE_GOOGLE_CLIENT_ID` as a **build** variable, then redeploy. It is baked in at build time.
-   - **Local:** put `VITE_GOOGLE_CLIENT_ID=...` in `.env.local` (see `.env.example`).
-6. **Check.** Open the deployed app, tap **Sync with my calendar** and follow the user steps above.
+- Read the events of the requested day from your **default calendar** (title, start, end, whether you
+  declined).
+- Create events, which it tags as PO Pocket events.
+- Delete **only** the events it tagged. It refuses to delete anything else.
 
-> `calendar.events` is a **sensitive** scope. In **Testing**, only listed test users can connect and
-> Google shows the "unverified app" screen. Opening the app to anyone requires Google's verification
-> (privacy policy, homepage, a demo video of the scope in use).
+Personal slots are written as `Busy · <code>`. The meaning of your codes never leaves the device.
 
-## How it works
+Google shows the script's permission as "See, edit, share, and permanently delete all the calendars
+you can access". This is how Apps Script names calendar access. The code above is what actually
+runs, and it only does what this list says.
 
-Sign-in is Google's OAuth 2.0 flow for browser apps, by full-page redirect (decision 016 in
-[decisions.md](decisions.md)):
+## Revoke or reset
 
-1. The app sends you to `accounts.google.com` with `response_type=token`, the `calendar.events` scope,
-   the app root as `redirect_uri` and a random `state`, which is kept in `sessionStorage` for the
-   round trip.
-2. Google sends you back to the app with the access token in the URL fragment (`#access_token=…`). A
-   fragment is never sent to the hosting server.
-3. At startup, before routing, the app checks `state`, keeps the token in memory and removes it from
-   the address bar and history.
-4. Calendar calls go straight to `www.googleapis.com` with that token. **Disconnect** calls Google's
-   revoke endpoint.
+- **In the app:** **Disconnect** forgets the address on this device. **Start over with a new key**
+  makes a new key; then copy the new script and redeploy it.
+- **In Google:** open the project in Apps Script and **Deploy → Manage deployments → Archive**, or
+  delete the project. You can also remove its access at <https://myaccount.google.com/permissions>.
+- **The link and the key are never in exports.** Import a backup and the device keeps its own link.
 
-Code: `src/calendar/google.ts`, tests in `src/calendar/google.test.ts`.
+## If something goes wrong
+
+| Message in the app                               | What to do                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "This is not an Apps Script web app address"     | Copy the **Web app URL** from the deployment dialog. It starts with `https://script.google.com/` and ends with `/exec` (not `/dev`).                         |
+| "Your link answered with a Google page…"         | In **Manage deployments**, check **Execute as: Me** and **Who has access: Anyone**, and that you went through **Authorize access**.                          |
+| "This link belongs to a script with another key" | The script in Apps Script is older than your key. Copy the script again, paste it, save, then **Manage deployments → Edit → Version: New version → Deploy**. |
+| "Could not reach Google"                         | Check your connection.                                                                                                                                       |
+| Work account (Google Workspace) refuses "Anyone" | Your organization blocks public web apps. Use a personal Google account, or ask your admin.                                                                  |
+
+## Technical notes
+
+- Calls are `POST` requests with a `text/plain` JSON body: a "simple" request, so there is no CORS
+  preflight and no cookie is sent. Apps Script answers through a redirect to
+  `script.googleusercontent.com`, which allows any origin.
+- Code: `src/calendar/appsScript.ts` (script generator, provider) and its tests. Decision 017 in
+  [decisions.md](decisions.md).
+- **Self-hosters only:** the app still supports Google's OAuth sign-in when the deployment is built with
+  `VITE_GOOGLE_CLIENT_ID`. It shows as a secondary "Sign in with Google (this deployment)" option.
+  That path needs a Google Cloud project, a consent screen and test users, so it is not the default.

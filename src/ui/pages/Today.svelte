@@ -11,7 +11,7 @@
   import SlotPicker from '../components/SlotPicker.svelte';
   import Sheet from '../components/Sheet.svelte';
   import HandoffSheet from '../components/HandoffSheet.svelte';
-  import GoogleGuide from '../components/GoogleGuide.svelte';
+  import CalendarLinkSheet from '../components/CalendarLinkSheet.svelte';
 
   const tasks = $derived(sortedTasksForDay(app.tasks, app.today));
   const workMinutes = $derived(tasks.reduce((sum, x) => sum + app.durationOf(x), 0));
@@ -62,12 +62,24 @@
   let personalDuration = $state(60);
   let personalPicking = $state(false);
   let syncing = $state(false);
+  let linkOpen = $state(false);
 
   async function sync() {
+    // Real app: the user's own calendar link. The demo uses its simulated calendar.
+    if (!app.demo) {
+      if (app.settings.calendarLink?.url) await app.reconnectCalendarLink();
+      // No link yet, or the saved one no longer answers: open the setup, which shows the reason.
+      if (!app.calendarConnected) linkOpen = true;
+      return;
+    }
     syncing = true;
-    const provider = app.demo ? new DemoCalendar(app.db) : createGoogleCalendar();
-    if (provider) await app.connectCalendar(provider);
+    await app.connectCalendar(new DemoCalendar(app.db));
     syncing = false;
+  }
+
+  async function signInWithGoogle() {
+    const provider = createGoogleCalendar();
+    if (provider) await app.connectCalendar(provider);
   }
 
   async function pickTaskSlot(slot: Interval) {
@@ -151,7 +163,7 @@
       ·
       <button class="link" onclick={() => app.disconnectCalendar()}>{t('today.disconnect')}</button>
     </p>
-  {:else if app.demo || googleCalendarAvailable()}
+  {:else}
     <button class="btn primary block" onclick={sync} disabled={syncing}>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
         <rect
@@ -173,13 +185,15 @@
       {t('today.sync')}
     </button>
     <p class="faint center">{t('today.syncHint')}</p>
-    {#if !app.demo}<GoogleGuide />{/if}
-  {:else}
-    <button class="btn block" disabled>{t('today.sync')}</button>
-    <p class="faint center">{t('today.calendarUnavailable')} <a href="?demo=1">Demo →</a></p>
-    <GoogleGuide />
+    {#if !app.demo && googleCalendarAvailable()}
+      <p class="faint center">
+        <button class="link" onclick={signInWithGoogle}>{t('settings.connect')}</button>
+      </p>
+    {/if}
   {/if}
 </footer>
+
+{#if linkOpen}<CalendarLinkSheet onclose={() => (linkOpen = false)} />{/if}
 
 {#if handoffOpen}
   <HandoffSheet tasks={unreviewed} {free} onclose={() => (handoffOpen = false)} />

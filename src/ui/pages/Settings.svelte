@@ -8,7 +8,9 @@
   import { t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
   import TimeInput from '../components/TimeInput.svelte';
-  import GoogleGuide from '../components/GoogleGuide.svelte';
+  import CalendarLinkSheet from '../components/CalendarLinkSheet.svelte';
+  import { applyUpdate, checkForUpdate, CURRENT_BUILD, type UpdateCheck } from '../version';
+  import { AppsScriptCalendar, connectionCode } from '../../calendar/appsScript';
   import { AI_PROVIDERS, AI_PROVIDER_LIST } from '../../ai/providers';
   import type { AiProviderId } from '../../domain/types';
   import { dictationSupported } from '../../speech/dictation';
@@ -104,6 +106,36 @@
   function removeKey() {
     aiKey = '';
     saveAi();
+  }
+
+  let linkOpen = $state(false);
+  let update = $state<UpdateCheck | null>(null);
+  let checking = $state(false);
+
+  const builtOn = new Date(CURRENT_BUILD.builtAt).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  async function checkUpdate() {
+    checking = true;
+    update = await checkForUpdate();
+    checking = false;
+  }
+  let codeCopied = $state(false);
+
+  async function copyConnectionCode() {
+    const link = app.settings.calendarLink;
+    if (!link?.url) return;
+    await navigator.clipboard.writeText(connectionCode({ url: link.url, key: link.key }));
+    codeCopied = true;
+    setTimeout(() => (codeCopied = false), 4000);
+  }
+
+  async function resetLinkKey() {
+    app.disconnectCalendar();
+    await app.updateSettings({ calendarLink: undefined });
+    linkOpen = true;
   }
 
   async function connectGoogle() {
@@ -337,16 +369,26 @@
         name: app.calendar.simulated ? t('demo.simulatedCalendar') : app.calendar.label,
       })}
     </p>
+    {#if app.calendar instanceof AppsScriptCalendar}
+      <p class="faint">{t('link.connected')}</p>
+      <button class="btn small" onclick={copyConnectionCode}>⧉ {t('link.copyCode')}</button>
+      {#if codeCopied}<p class="faint" role="status">{t('link.codeCopied')}</p>{/if}
+    {/if}
     <button class="btn small" onclick={() => app.disconnectCalendar()}>
       {t('today.disconnect')}
     </button>
-  {:else if googleCalendarAvailable()}
-    <button class="btn small primary" onclick={connectGoogle}>{t('settings.connect')}</button>
-  {:else}
-    <p class="faint">{t('settings.calendarNotConfigured')}</p>
+  {:else if !app.demo}
+    <button class="btn small primary" onclick={() => (linkOpen = true)}>{t('link.button')}</button>
+    {#if app.settings.calendarLink}
+      <button class="btn small ghost" onclick={resetLinkKey}>{t('link.reset')}</button>
+    {/if}
+    {#if googleCalendarAvailable()}
+      <button class="btn small" onclick={connectGoogle}>{t('settings.connect')}</button>
+    {/if}
   {/if}
-  {#if !app.demo}<GoogleGuide />{/if}
 </section>
+
+{#if linkOpen}<CalendarLinkSheet onclose={() => (linkOpen = false)} />{/if}
 
 <section class="card sec">
   <h2>{t('settings.connectors')}</h2>
@@ -461,10 +503,36 @@
   <p class="faint">{t('settings.exportNote')}</p>
 </section>
 
-<p class="faint version">
-  PO Pocket · v{__APP_VERSION__} ·
-  <a href="https://github.com/armandlot/claude_assistant-chef-de-projet">GitHub</a>
-</p>
+<section class="card sec">
+  <h2>{t('settings.about')}</h2>
+  <p>
+    <strong>PO Pocket {CURRENT_BUILD.version}</strong>
+    <span class="faint">
+      · {t('settings.build')} <code>{CURRENT_BUILD.commit}</code> · {builtOn}
+    </span>
+  </p>
+  <div class="line wrap">
+    <button class="btn small" onclick={checkUpdate} disabled={checking}>
+      {checking ? t('settings.checking') : t('settings.checkUpdate')}
+    </button>
+    {#if update?.kind === 'available'}
+      <button class="btn small primary" onclick={applyUpdate}>{t('settings.updateNow')}</button>
+    {/if}
+  </div>
+  {#if update}
+    <p class="faint" role="status">
+      {#if update.kind === 'up-to-date'}✓ {t('settings.upToDate')}
+      {:else if update.kind === 'available'}{t('settings.updateAvailable', {
+          version: update.latest.version,
+          commit: update.latest.commit,
+        })}
+      {:else}{t('settings.updateOffline')}{/if}
+    </p>
+  {/if}
+  <p class="faint">
+    <a href="https://github.com/armandlot/claude_assistant-chef-de-projet">GitHub</a>
+  </p>
+</section>
 
 <style>
   .head {
@@ -585,9 +653,5 @@
     margin: 0.5rem 0;
     padding-left: 1.3rem;
     font-size: 0.9rem;
-  }
-
-  .version {
-    text-align: center;
   }
 </style>

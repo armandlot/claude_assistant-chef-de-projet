@@ -3,6 +3,7 @@ import { personalSlotEvent, taskSlotEvent } from '../../domain/labels';
 import { toDateStr } from '../../domain/time';
 import type { CalendarEvent, Interval, Settings, Task, TaskType } from '../../domain/types';
 import { CalendarAuthError, type CalendarProvider } from '../../calendar/provider';
+import { AppsScriptCalendar, newBridgeKey, type CalendarLink } from '../../calendar/appsScript';
 import { openDb, type Db } from '../../storage/db';
 import { dbNameFor, isDemoUrl } from '../../storage/mode';
 import * as repo from '../../storage/repo';
@@ -185,7 +186,40 @@ class AppState {
     }
   }
 
+  /** The key for the user's calendar script, made once on this device and kept until they reset it. */
+  async calendarLinkKey(): Promise<string> {
+    const existing = this.settings.calendarLink?.key;
+    if (existing) return existing;
+    const key = newBridgeKey();
+    await this.updateSettings({ calendarLink: { key } });
+    return key;
+  }
+
+  /** Tries the user's calendar link; saves it only if it answers. Returns an error message or null. */
+  async connectCalendarLink(link: CalendarLink): Promise<string | null> {
+    const provider = new AppsScriptCalendar(link);
+    try {
+      await provider.connect();
+    } catch (e) {
+      return messageOf(e);
+    }
+    await this.updateSettings({ calendarLink: { key: link.key, url: link.url } });
+    await this.connectCalendar(provider);
+    return null;
+  }
+
+  /** At startup: reconnects the saved calendar link, if any. */
+  async reconnectCalendarLink(): Promise<void> {
+    const link = this.settings.calendarLink;
+    if (link?.url)
+      await this.connectCalendar(new AppsScriptCalendar({ url: link.url, key: link.key }));
+  }
+
   disconnectCalendar(): void {
+    // A calendar link is forgotten on this device (its key stays, so the same script can be reused).
+    const link = this.settings.calendarLink;
+    if (this.calendar instanceof AppsScriptCalendar && link)
+      void this.updateSettings({ calendarLink: { key: link.key } });
     this.calendar?.disconnect();
     this.calendar = null;
     this.calendarConnected = false;

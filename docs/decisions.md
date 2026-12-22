@@ -172,3 +172,33 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Tested:** end to end in Chromium against a fake Google endpoint (sign-in, return, events shown,
   booking written, no token left in the URL or in storage). Not yet tried on a real phone with a real
   Google account.
+
+## 017. Google Calendar through the user's own Apps Script link
+
+- **Decision (PO goal, design by Claude):** By default, each user connects their own Google account
+  without anyone else's involvement. They paste a small generated script into Google Apps Script in
+  their own account, deploy it as a web app ("Execute as: Me", "Who has access: Anyone"), and paste
+  its URL into the app. The app generates a 128-bit key on the device and embeds it in the script.
+  Every call carries the key, and the script refuses anything without it. The script reads the day,
+  creates events tagged `po-pocket`, and deletes only tagged events. The URL and key are stored like
+  the AI key: on the device, never exported. A "connection code" (URL plus `#key=…`) sets up another
+  device in one paste.
+- **Alternatives:**
+  - An OAuth client owned by the app author (decision 016). Every user would depend on the author's
+    Google Cloud project: test-user list (max 100) or Google verification. The PO rejected that.
+  - Each user creating their own OAuth client. Needs a Cloud project, a consent screen and a test
+    user: much longer and more error-prone than an Apps Script.
+  - The calendar's secret iCal address. Read-only, so no booking. Google serves it without CORS
+    headers, so a static app cannot read it without a proxy.
+  - An API key. It only reads public calendars.
+- **Trade-offs:** The link is a long-lived credential (the URL and key together). That is acceptable
+  because it lives only on the user's device, is excluded from exports, and is revocable in Apps
+  Script. Apps Script labels the permission as full calendar access; the script's code, which the
+  user pastes and can read, limits what it actually does. Google Workspace admins can forbid
+  "Anyone" web apps.
+- **OAuth kept for self-hosters:** the redirect sign-in of decision 016 still works when a deployment
+  sets `VITE_GOOGLE_CLIENT_ID`, shown as a secondary option.
+- **Tested:** unit tests for the provider and URL/key parsing; the generated script run against fakes
+  of `CalendarApp` and `ContentService`; the full flow in Chromium against a fake Apps Script
+  endpoint (setup, connect, book, auto-reconnect on reload, second device by code, disconnect). Not
+  yet tried against real Google Apps Script.
