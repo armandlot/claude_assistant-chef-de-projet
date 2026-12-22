@@ -109,6 +109,15 @@ export const en = {
   'link.codeCopied': 'Code copied. Paste it in step 4 on your other device. Keep it private.',
   'link.reset': 'Start over with a new key',
 
+  'settings.about': 'About',
+  'settings.build': 'build',
+  'settings.checkUpdate': 'Check for updates',
+  'settings.checking': 'Checking…',
+  'settings.upToDate': 'You have the latest version.',
+  'settings.updateAvailable': 'A newer version is online ({version}, build {commit}).',
+  'settings.updateNow': 'Update now',
+  'settings.updateOffline': 'Could not check: you seem to be offline.',
+
   'tasks.title': 'All tasks',
   'tasks.open': 'Open',
   'tasks.done': 'Done',

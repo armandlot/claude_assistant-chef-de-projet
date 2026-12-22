@@ -2,16 +2,43 @@
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
 import pkg from './package.json' with { type: 'json' };
 
 // Served at the domain root on Cloudflare. BASE_PATH stays available for hosting under a sub-path.
 const base = process.env.BASE_PATH ?? '/';
 
+/** The commit being built: Cloudflare's build variable, else local git, else "dev". */
+function buildCommit(): string {
+  const fromCi = process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA;
+  if (fromCi) return fromCi.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    return 'dev';
+  }
+}
+
+/** Identifies a build: shown in Settings and served as /version.json to detect updates. */
+const build = { version: pkg.version, commit: buildCommit(), builtAt: new Date().toISOString() };
+
 export default defineConfig({
   base,
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(build.version),
+    __APP_COMMIT__: JSON.stringify(build.commit),
+    __APP_BUILT_AT__: JSON.stringify(build.builtAt),
+  },
   plugins: [
     svelte(),
+    {
+      name: 'po-pocket-version-file',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) });
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],

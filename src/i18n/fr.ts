@@ -111,6 +111,15 @@ export const fr: Messages = {
   'link.codeCopied': 'Code copié. Collez-le à l’étape 4 sur l’autre appareil. Gardez-le privé.',
   'link.reset': 'Recommencer avec une nouvelle clé',
 
+  'settings.about': 'À propos',
+  'settings.build': 'build',
+  'settings.checkUpdate': 'Vérifier les mises à jour',
+  'settings.checking': 'Vérification…',
+  'settings.upToDate': 'Vous avez la dernière version.',
+  'settings.updateAvailable': 'Une version plus récente est en ligne ({version}, build {commit}).',
+  'settings.updateNow': 'Mettre à jour',
+  'settings.updateOffline': 'Vérification impossible : vous semblez hors ligne.',
+
   'tasks.title': 'Toutes les tâches',
   'tasks.open': 'En cours',
   'tasks.done': 'Terminées',

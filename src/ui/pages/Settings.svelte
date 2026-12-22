@@ -9,6 +9,7 @@
   import { app } from '../state/app.svelte';
   import TimeInput from '../components/TimeInput.svelte';
   import CalendarLinkSheet from '../components/CalendarLinkSheet.svelte';
+  import { applyUpdate, checkForUpdate, CURRENT_BUILD, type UpdateCheck } from '../version';
   import { AppsScriptCalendar, connectionCode } from '../../calendar/appsScript';
   import { AI_PROVIDERS, AI_PROVIDER_LIST } from '../../ai/providers';
   import type { AiProviderId } from '../../domain/types';
@@ -108,6 +109,19 @@
   }
 
   let linkOpen = $state(false);
+  let update = $state<UpdateCheck | null>(null);
+  let checking = $state(false);
+
+  const builtOn = new Date(CURRENT_BUILD.builtAt).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+
+  async function checkUpdate() {
+    checking = true;
+    update = await checkForUpdate();
+    checking = false;
+  }
   let codeCopied = $state(false);
 
   async function copyConnectionCode() {
@@ -489,10 +503,36 @@
   <p class="faint">{t('settings.exportNote')}</p>
 </section>
 
-<p class="faint version">
-  PO Pocket · v{__APP_VERSION__} ·
-  <a href="https://github.com/armandlot/claude_assistant-chef-de-projet">GitHub</a>
-</p>
+<section class="card sec">
+  <h2>{t('settings.about')}</h2>
+  <p>
+    <strong>PO Pocket {CURRENT_BUILD.version}</strong>
+    <span class="faint">
+      · {t('settings.build')} <code>{CURRENT_BUILD.commit}</code> · {builtOn}
+    </span>
+  </p>
+  <div class="line wrap">
+    <button class="btn small" onclick={checkUpdate} disabled={checking}>
+      {checking ? t('settings.checking') : t('settings.checkUpdate')}
+    </button>
+    {#if update?.kind === 'available'}
+      <button class="btn small primary" onclick={applyUpdate}>{t('settings.updateNow')}</button>
+    {/if}
+  </div>
+  {#if update}
+    <p class="faint" role="status">
+      {#if update.kind === 'up-to-date'}✓ {t('settings.upToDate')}
+      {:else if update.kind === 'available'}{t('settings.updateAvailable', {
+          version: update.latest.version,
+          commit: update.latest.commit,
+        })}
+      {:else}{t('settings.updateOffline')}{/if}
+    </p>
+  {/if}
+  <p class="faint">
+    <a href="https://github.com/armandlot/claude_assistant-chef-de-projet">GitHub</a>
+  </p>
+</section>
 
 <style>
   .head {
@@ -613,9 +653,5 @@
     margin: 0.5rem 0;
     padding-left: 1.3rem;
     font-size: 0.9rem;
-  }
-
-  .version {
-    text-align: center;
   }
 </style>
