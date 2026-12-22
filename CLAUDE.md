@@ -37,7 +37,11 @@ Run `lint`, `check`, `test` and `build` before every commit. CI runs the same fo
 
 - Nothing leaves the browser unless the user enabled the feature that sends it.
 - No author-owned API key, OAuth secret or fallback quota anywhere in the code. Ever.
-- Google access tokens stay in memory only; never persist them, never request a refresh token.
+- Google Calendar goes through the user's own Apps Script link (`src/calendar/appsScript.ts`). Its
+  URL and key are credentials: stored on the device only, never exported, never logged. The script
+  must only ever delete events tagged by the app.
+- Google OAuth access tokens (optional self-hosted path) stay in memory only; never persist them,
+  never request a refresh token.
 - The private code legend (personal slot labels) is never sent over the network. Calendar events
   for personal slots carry only the code and neutral wording (see `src/domain/labels.ts`).
 - The AI never overwrites user text: suggestions are shown side by side and applied on click.

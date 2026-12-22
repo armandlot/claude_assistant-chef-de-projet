@@ -82,11 +82,14 @@ describe('export / import', () => {
       ...s,
       legend: [{ code: 'P1', meaning: 'Padel' }],
       ai: { provider: 'openai', apiKey: 'sk-secret' },
+      calendarLink: { key: 'link-secret', url: 'https://script.google.com/macros/s/x/exec' },
     });
 
     const file = await exportData(db, new Date('2026-12-21T08:00:00Z'));
     const text = JSON.stringify(file);
     expect(text).not.toContain('sk-secret');
+    expect(text).not.toContain('link-secret');
+    expect(text).not.toContain('script.google.com');
     expect(file.settings.ai).toEqual({ provider: 'openai', model: undefined });
 
     const other = await openDb(`other-${n}`);
@@ -95,14 +98,20 @@ describe('export / import', () => {
     const imported = await loadSettings(other);
     expect(imported.legend).toEqual([{ code: 'P1', meaning: 'Padel' }]);
     expect(imported.ai).toBeUndefined();
+    expect(imported.calendarLink).toBeUndefined();
   });
 
   it('keeps the existing local key when importing', async () => {
     const s = await loadSettings(db);
-    await saveSettings(db, { ...s, ai: { provider: 'anthropic', apiKey: 'local-key' } });
+    await saveSettings(db, {
+      ...s,
+      ai: { provider: 'anthropic', apiKey: 'local-key' },
+      calendarLink: { key: 'k', url: 'u' },
+    });
     const file = await exportData(db);
     await importData(db, file);
     expect((await loadSettings(db)).ai?.apiKey).toBe('local-key');
+    expect((await loadSettings(db)).calendarLink).toEqual({ key: 'k', url: 'u' });
   });
 
   it('rejects invalid files with a reason', () => {

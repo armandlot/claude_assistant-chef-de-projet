@@ -34,7 +34,9 @@
           GoogleCalendar.withToken(googleClientId(), signIn.token, signIn.expiresInSec),
         );
       else if (signIn.kind === 'error') app.error = t(`calendar.error.${signIn.code}`);
-      else if (dictationSupported() && app.settings.mic === 'off' && !app.settings.micIntroSeen)
+      else await app.reconnectCalendarLink();
+      if (app.demo || signIn.kind !== 'none') return;
+      if (dictationSupported() && app.settings.mic === 'off' && !app.settings.micIntroSeen)
         micIntro = true;
     })();
     const onHash = () => (app.route = routeFromHash(window.location.hash));

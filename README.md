@@ -73,10 +73,10 @@ task types. That is a few hundred tokens.
 - **AI key:** stored only in this browser and sent only to the provider you chose. Anyone with access
   to this browser profile can read it, so use a key with a low spending limit. JSON exports never
   contain it. **There is no author key and no fallback quota. Ever.**
-- **Google Calendar:** the `calendar.events` scope only. You sign in on Google's own page and come
-  back to the app with an access token. The token is read from the address, removed from it at
-  once, and kept in memory. It expires within the hour. There is no refresh token and no stored
-  identity. Disconnecting revokes it.
+- **Google Calendar:** through your own link, a script that runs in your Google account. The app
+  calls it directly, with a random key that only your copy of the script knows. The script reads the
+  day's events and deletes only the events PO Pocket booked. The link and key stay on the device,
+  like the AI key, and are never exported. You revoke it in Apps Script at any time.
 - **Private codes:** the legend stays on the device. Calendar events get `Busy · <code>` and nothing
   else. Unit tests check that the meaning never appears in what is sent.
 - **Dictation:** off by default. The consent dialog says plainly that the browser sends audio to its
@@ -133,13 +133,11 @@ npm run verify       # lint + type check + unit tests + production build
 
 ### Google Calendar
 
-Connecting is one tap in the app: **Sync with my calendar**, sign in on Google's page, and your
-meetings and free slots appear. It works the same on a phone, in the installed app. The app also
-shows these steps itself.
-
-Each deployment needs a free Google OAuth client ID, set once by its owner. The full guide is in
-**[docs/google-calendar.md](docs/google-calendar.md)**: the steps for users, the one-time setup for
-the owner, troubleshooting, and how the sign-in works.
+Each user connects their own Google account through their own private link: a small script in their
+Google account (Google Apps Script), set up once in about 3 minutes from the app, which then
+reconnects by itself. There is no Google Cloud project, no invitation list and no setting on the
+hosting. The full guide, with troubleshooting, is in
+**[docs/google-calendar.md](docs/google-calendar.md)**.
 
 ## Roadmap
 

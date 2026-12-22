@@ -8,7 +8,8 @@
   import { t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
   import TimeInput from '../components/TimeInput.svelte';
-  import GoogleGuide from '../components/GoogleGuide.svelte';
+  import CalendarLinkSheet from '../components/CalendarLinkSheet.svelte';
+  import { AppsScriptCalendar, connectionCode } from '../../calendar/appsScript';
   import { AI_PROVIDERS, AI_PROVIDER_LIST } from '../../ai/providers';
   import type { AiProviderId } from '../../domain/types';
   import { dictationSupported } from '../../speech/dictation';
@@ -104,6 +105,23 @@
   function removeKey() {
     aiKey = '';
     saveAi();
+  }
+
+  let linkOpen = $state(false);
+  let codeCopied = $state(false);
+
+  async function copyConnectionCode() {
+    const link = app.settings.calendarLink;
+    if (!link?.url) return;
+    await navigator.clipboard.writeText(connectionCode({ url: link.url, key: link.key }));
+    codeCopied = true;
+    setTimeout(() => (codeCopied = false), 4000);
+  }
+
+  async function resetLinkKey() {
+    app.disconnectCalendar();
+    await app.updateSettings({ calendarLink: undefined });
+    linkOpen = true;
   }
 
   async function connectGoogle() {
@@ -337,16 +355,26 @@
         name: app.calendar.simulated ? t('demo.simulatedCalendar') : app.calendar.label,
       })}
     </p>
+    {#if app.calendar instanceof AppsScriptCalendar}
+      <p class="faint">{t('link.connected')}</p>
+      <button class="btn small" onclick={copyConnectionCode}>⧉ {t('link.copyCode')}</button>
+      {#if codeCopied}<p class="faint" role="status">{t('link.codeCopied')}</p>{/if}
+    {/if}
     <button class="btn small" onclick={() => app.disconnectCalendar()}>
       {t('today.disconnect')}
     </button>
-  {:else if googleCalendarAvailable()}
-    <button class="btn small primary" onclick={connectGoogle}>{t('settings.connect')}</button>
-  {:else}
-    <p class="faint">{t('settings.calendarNotConfigured')}</p>
+  {:else if !app.demo}
+    <button class="btn small primary" onclick={() => (linkOpen = true)}>{t('link.button')}</button>
+    {#if app.settings.calendarLink}
+      <button class="btn small ghost" onclick={resetLinkKey}>{t('link.reset')}</button>
+    {/if}
+    {#if googleCalendarAvailable()}
+      <button class="btn small" onclick={connectGoogle}>{t('settings.connect')}</button>
+    {/if}
   {/if}
-  {#if !app.demo}<GoogleGuide />{/if}
 </section>
+
+{#if linkOpen}<CalendarLinkSheet onclose={() => (linkOpen = false)} />{/if}
 
 <section class="card sec">
   <h2>{t('settings.connectors')}</h2>

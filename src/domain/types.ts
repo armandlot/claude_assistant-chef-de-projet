@@ -93,4 +93,9 @@ export interface Settings {
   mic: MicState;
   micIntroSeen: boolean;
   ai?: AiSettings;
+  /**
+   * The user's own Google Calendar link (an Apps Script in their account). The key is made on this
+   * device; `url` is set once the user pasted their deployed script's address. Never exported.
+   */
+  calendarLink?: { key: string; url?: string };
 }

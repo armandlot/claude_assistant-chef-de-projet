@@ -41,8 +41,6 @@ export const fr: Messages = {
   'today.connectedTo': 'Connecté à {name}',
   'today.disconnect': 'Déconnecter',
   'today.refresh': 'Actualiser',
-  'today.calendarUnavailable':
-    'La connexion d’agenda n’est pas configurée sur ce déploiement. Essayez la démo pour la voir en action.',
   'today.book': 'Réserver',
   'today.unbook': 'Libérer',
   'today.bookedAt': 'Réservé {time}',
@@ -69,27 +67,49 @@ export const fr: Messages = {
   'calendar.error.unreachable':
     'Impossible de joindre Google. Vérifiez votre connexion et réessayez.',
 
-  'guide.google.title': 'Connecter votre compte Google',
-  'guide.google.step1':
-    'Touchez « Synchroniser avec mon agenda ». La page de connexion Google s’ouvre.',
-  'guide.google.step2': 'Choisissez le compte Google qui contient votre agenda pro.',
-  'guide.google.step3':
-    'Si Google indique que « l’application n’a pas été validée », touchez « Continuer ». C’est normal tant que l’app est en mode test.',
-  'guide.google.step4':
-    'Autorisez l’accès aux événements de votre agenda. S’il y a une case à cocher, cochez-la, sinon rien ne pourra être lu.',
-  'guide.google.step5':
-    'Vous revenez dans PO Pocket : réunions et créneaux libres apparaissent sous « Votre journée ». Touchez « Réserver » sur une tâche pour la placer dans un créneau libre.',
-  'guide.google.note':
-    'L’accès dure une heure et reste uniquement en mémoire. Quand il expire, ou après avoir rouvert l’app, touchez à nouveau Synchroniser : Google se souvient de votre choix, c’est instantané. « Déconnecter » révoque l’accès.',
-  'guide.google.ownerTitle': 'Configuration de ce déploiement (propriétaire, une seule fois)',
-  'guide.google.owner1': 'Dans Google Cloud Console, activez Google Calendar API.',
-  'guide.google.owner2':
-    'Dans Google Auth Platform, choisissez External, laissez Testing, ajoutez votre compte en utilisateur de test et ajoutez le scope calendar.events.',
-  'guide.google.owner3':
-    'Créez un client « Web application ». Ajoutez l’adresse de cette app dans Authorized JavaScript origins (sans / final) et Authorized redirect URIs (avec / final) : {origin}',
-  'guide.google.owner4':
-    'Renseignez l’identifiant client dans la variable de build VITE_GOOGLE_CLIENT_ID de l’hébergement, puis redéployez.',
-  'guide.google.more': 'Guide complet',
+  'calendar.error.link_access':
+    'Votre lien a répondu par une page Google au lieu de l’agenda. Dans Apps Script, vérifiez le déploiement : « Exécuter en tant que : Moi », « Qui a accès : Tout le monde », et que vous l’avez autorisé.',
+  'calendar.error.link_key':
+    'Ce lien correspond à un script avec une autre clé. Copiez à nouveau votre script, collez-le dans Apps Script, puis Déployer → Gérer les déploiements → Modifier → Version : Nouvelle version.',
+  'calendar.error.link_script':
+    'Votre script d’agenda a signalé une erreur. Copiez-le à nouveau et redéployez-le.',
+  'calendar.error.link_url':
+    'Ce n’est pas une adresse d’application Web Apps Script. Elle commence par https://script.google.com/ et se termine par /exec.',
+
+  'link.button': 'Connecter mon agenda Google',
+  'link.title': 'Connecter votre agenda Google',
+  'link.intro':
+    'Vous créez votre propre lien privé, dans votre propre compte Google. Gratuit, environ 3 minutes, une seule fois. Personne d’autre n’intervient : ni nous, ni un serveur.',
+  'link.computer':
+    'Plus simple sur ordinateur. Ouvrez PO Pocket dessus, connectez-vous, puis utilisez « Copier le code pour un autre appareil » pour connecter votre téléphone en un collage.',
+  'link.step1': '1. Copiez votre script',
+  'link.step1Body':
+    'Il contient une clé secrète créée sur cet appareil. Seule cette app peut utiliser votre lien.',
+  'link.copy': 'Copier le script',
+  'link.copied': 'Copié',
+  'link.show': 'Afficher le script',
+  'link.hide': 'Masquer',
+  'link.step2': '2. Collez-le dans Google Apps Script',
+  'link.step2Body':
+    'Ouvrez Apps Script avec votre compte Google, effacez le code d’exemple, collez le vôtre, puis enregistrez (icône disquette).',
+  'link.open': 'Ouvrir Google Apps Script',
+  'link.step3': '3. Déployez-le',
+  'link.step3a': 'Déployer → Nouveau déploiement → icône engrenage → Application Web.',
+  'link.step3b': 'Exécuter en tant que : Moi. Qui a accès : Tout le monde. Puis Déployer.',
+  'link.step3c':
+    'Autorisez l’accès, choisissez votre compte. Google prévient que « l’application n’a pas été validée » : touchez Paramètres avancés → Accéder au projet → Autoriser. C’est votre propre script, que Google ne valide jamais.',
+  'link.step4': '4. Collez l’URL de l’application Web',
+  'link.step4Body':
+    'Copiez l’URL qui se termine par /exec et collez-la ici. Un code de connexion venant d’un autre appareil fonctionne aussi.',
+  'link.placeholder': 'https://script.google.com/macros/s/…/exec',
+  'link.connect': 'Connecter',
+  'link.connecting': 'Vérification…',
+  'link.privacy':
+    'Le script lit les événements de votre journée et ne crée ou supprime que les événements réservés par PO Pocket. Le lien et la clé restent sur cet appareil et ne sont jamais exportés. Pour révoquer : archivez le déploiement ou supprimez le projet dans Apps Script.',
+  'link.connected': 'Connecté via votre propre lien',
+  'link.copyCode': 'Copier le code pour un autre appareil',
+  'link.codeCopied': 'Code copié. Collez-le à l’étape 4 sur l’autre appareil. Gardez-le privé.',
+  'link.reset': 'Recommencer avec une nouvelle clé',
 
   'tasks.title': 'Toutes les tâches',
   'tasks.open': 'En cours',
@@ -212,10 +232,8 @@ export const fr: Messages = {
   'settings.addCode': 'Ajouter un code',
   'settings.calendar': 'Agenda',
   'settings.calendarHint':
-    'Google Agenda, à la demande. Le jeton d’accès reste en mémoire et expire en moins d’une heure ; rien n’est stocké.',
-  'settings.calendarNotConfigured':
-    'Ce déploiement n’a pas d’identifiant client Google. Voir le README pour le configurer.',
-  'settings.connect': 'Connecter Google Agenda',
+    'Google Agenda via votre propre lien privé : un petit script dans votre compte Google. Configuré une fois, il se reconnecte tout seul.',
+  'settings.connect': 'Se connecter avec Google (ce déploiement)',
   'settings.connectors': 'Source des tâches',
   'settings.connectorsHint': 'Où sont stockées les tâches. D’autres sources viendront plus tard.',
   'settings.connector.internal': 'Cet appareil (intégré)',
