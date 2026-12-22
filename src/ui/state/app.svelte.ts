@@ -2,13 +2,13 @@ import { durationFor } from '../../domain/defaults';
 import { personalSlotEvent, taskSlotEvent } from '../../domain/labels';
 import { toDateStr } from '../../domain/time';
 import type { CalendarEvent, Interval, Settings, Task, TaskType } from '../../domain/types';
-import type { CalendarProvider } from '../../calendar/provider';
+import { CalendarAuthError, type CalendarProvider } from '../../calendar/provider';
 import { openDb, type Db } from '../../storage/db';
 import { dbNameFor, isDemoUrl } from '../../storage/mode';
 import * as repo from '../../storage/repo';
 import type { TaskConnector } from '../../connectors/tasks/connector';
 import { InternalTaskConnector } from '../../connectors/tasks/internal';
-import { browserLanguage, setLanguage } from '../../i18n/i18n.svelte';
+import { browserLanguage, setLanguage, t } from '../../i18n/i18n.svelte';
 
 export type Route = 'today' | 'tasks' | 'settings';
 
@@ -197,8 +197,14 @@ class AppState {
     try {
       this.events = await this.calendar.listEvents(this.today);
     } catch (e) {
-      this.error = messageOf(e);
+      this.#handleCalendarError(e);
     }
+  }
+
+  /** Shows the error; an expired session also disconnects, so "Sync with my calendar" comes back. */
+  #handleCalendarError(e: unknown): void {
+    this.error = messageOf(e);
+    if (e instanceof CalendarAuthError && e.code === 'expired') this.disconnectCalendar();
   }
 
   async book(taskId: string, slot: Interval): Promise<void> {
@@ -213,7 +219,7 @@ class AppState {
       });
       await this.refreshEvents();
     } catch (e) {
-      this.error = messageOf(e);
+      this.#handleCalendarError(e);
     }
   }
 
@@ -228,7 +234,7 @@ class AppState {
       await this.saveTask(rest);
       await this.refreshEvents();
     } catch (e) {
-      this.error = messageOf(e);
+      this.#handleCalendarError(e);
     }
   }
 
@@ -239,7 +245,7 @@ class AppState {
       await this.calendar.createEvent(this.today, slot, personalSlotEvent(code));
       await this.refreshEvents();
     } catch (e) {
-      this.error = messageOf(e);
+      this.#handleCalendarError(e);
     }
   }
 
@@ -249,7 +255,7 @@ class AppState {
       await this.calendar.deleteEvent(id);
       await this.refreshEvents();
     } catch (e) {
-      this.error = messageOf(e);
+      this.#handleCalendarError(e);
     }
   }
 }
@@ -260,6 +266,7 @@ export function routeFromHash(hash: string): Route {
 }
 
 function messageOf(e: unknown): string {
+  if (e instanceof CalendarAuthError) return t(`calendar.error.${e.code}`);
   return e instanceof Error ? e.message : String(e);
 }
 

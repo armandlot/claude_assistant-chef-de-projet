@@ -61,6 +61,16 @@ export const en = {
   'today.markDone': 'Mark as done',
   'today.error': 'Something went wrong: {message}',
 
+  'calendar.error.expired':
+    'Your calendar session has expired (Google tokens last one hour). Tap “Sync with my calendar” again.',
+  'calendar.error.popup_blocked':
+    'The Google sign-in window was blocked. Allow pop-ups for this site, then tap “Sync with my calendar” again.',
+  'calendar.error.popup_closed':
+    'The Google sign-in window was closed before the end. Tap “Sync with my calendar” to try again.',
+  'calendar.error.denied':
+    'Google did not grant access to your calendar. If the app is in test mode, check that your account is listed as a test user.',
+  'calendar.error.unreachable': 'Could not reach Google. Check your connection and try again.',
+
   'tasks.title': 'All tasks',
   'tasks.open': 'Open',
   'tasks.done': 'Done',

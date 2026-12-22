@@ -460,7 +460,8 @@
 </section>
 
 <p class="faint version">
-  PO Pocket · v{__APP_VERSION__} · <a href="https://github.com/armandlot/po-pocket">GitHub</a>
+  PO Pocket · v{__APP_VERSION__} ·
+  <a href="https://github.com/armandlot/claude_assistant-chef-de-projet">GitHub</a>
 </p>
 
 <style>

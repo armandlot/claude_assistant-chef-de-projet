@@ -22,4 +22,15 @@ export interface CalendarProvider {
   deleteEvent(id: string): Promise<void>;
 }
 
-export class CalendarAuthError extends Error {}
+/** Known reasons a calendar connection fails; the UI shows a translated message for each. */
+export type CalendarErrorCode =
+  'expired' | 'popup_blocked' | 'popup_closed' | 'denied' | 'unreachable';
+
+export class CalendarAuthError extends Error {
+  constructor(
+    readonly code: CalendarErrorCode,
+    detail?: string,
+  ) {
+    super(detail ?? code);
+  }
+}

@@ -108,6 +108,46 @@ describe('GoogleCalendar', () => {
   it('refuses calls once the token has expired', async () => {
     const cal = new GoogleCalendar('client-id', fakeFetch([]).fn);
     cal.setTokenForTests('tok', -1);
-    await expect(cal.listEvents(DAY)).rejects.toThrow(/expired/);
+    await expect(cal.listEvents(DAY)).rejects.toMatchObject({ code: 'expired' });
+  });
+});
+
+describe('GoogleCalendar errors', () => {
+  const gisWith =
+    (
+      behaviour: (cfg: {
+        callback: (r: object) => void;
+        error_callback?: (e: { type: string }) => void;
+      }) => void,
+    ) =>
+    async () => ({
+      initTokenClient: (cfg: {
+        callback: (r: object) => void;
+        error_callback?: (e: { type: string }) => void;
+      }) => ({
+        requestAccessToken: () => behaviour(cfg),
+      }),
+      revoke: () => {},
+    });
+
+  it('reports a blocked popup, a closed popup and a refusal with distinct codes', async () => {
+    const blocked = new GoogleCalendar(
+      'id',
+      fakeFetch([]).fn,
+      gisWith((c) => c.error_callback?.({ type: 'popup_failed_to_open' })),
+    );
+    await expect(blocked.connect()).rejects.toMatchObject({ code: 'popup_blocked' });
+    const closed = new GoogleCalendar(
+      'id',
+      fakeFetch([]).fn,
+      gisWith((c) => c.error_callback?.({ type: 'popup_closed' })),
+    );
+    await expect(closed.connect()).rejects.toMatchObject({ code: 'popup_closed' });
+    const denied = new GoogleCalendar(
+      'id',
+      fakeFetch([]).fn,
+      gisWith((c) => c.callback({ error: 'access_denied' })),
+    );
+    await expect(denied.connect()).rejects.toMatchObject({ code: 'denied' });
   });
 });

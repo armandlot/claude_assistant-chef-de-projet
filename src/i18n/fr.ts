@@ -62,6 +62,17 @@ export const fr: Messages = {
   'today.markDone': 'Marquer comme fait',
   'today.error': 'Un problème est survenu : {message}',
 
+  'calendar.error.expired':
+    'Votre session agenda a expiré (les jetons Google durent une heure). Touchez à nouveau « Synchroniser avec mon agenda ».',
+  'calendar.error.popup_blocked':
+    'La fenêtre de connexion Google a été bloquée. Autorisez les pop-ups pour ce site, puis touchez à nouveau « Synchroniser avec mon agenda ».',
+  'calendar.error.popup_closed':
+    'La fenêtre de connexion Google a été fermée avant la fin. Touchez « Synchroniser avec mon agenda » pour réessayer.',
+  'calendar.error.denied':
+    'Google n’a pas donné accès à votre agenda. Si l’app est en mode test, vérifiez que votre compte figure parmi les utilisateurs de test.',
+  'calendar.error.unreachable':
+    'Impossible de joindre Google. Vérifiez votre connexion et réessayez.',
+
   'tasks.title': 'Toutes les tâches',
   'tasks.open': 'En cours',
   'tasks.done': 'Terminées',

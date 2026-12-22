@@ -64,10 +64,10 @@ function loadGis(): Promise<GoogleOAuth2> {
     s.onload = () =>
       window.google?.accounts?.oauth2
         ? resolve(window.google.accounts.oauth2)
-        : reject(new Error('Google Identity Services failed to load'));
+        : reject(new CalendarAuthError('unreachable'));
     s.onerror = () => {
       gisLoading = null;
-      reject(new Error('Could not reach accounts.google.com'));
+      reject(new CalendarAuthError('unreachable'));
     };
     document.head.appendChild(s);
   });
@@ -116,14 +116,18 @@ export class GoogleCalendar implements CalendarProvider {
         client_id: this.clientId,
         scope: GOOGLE_CALENDAR_SCOPE,
         callback: resolve,
-        error_callback: (err) => reject(new CalendarAuthError(err.message ?? err.type)),
+        error_callback: (err) =>
+          reject(
+            new CalendarAuthError(
+              err.type === 'popup_failed_to_open' ? 'popup_blocked' : 'popup_closed',
+              err.message,
+            ),
+          ),
       });
       client.requestAccessToken({ prompt: '' });
     });
     if (!response.access_token) {
-      throw new CalendarAuthError(
-        response.error_description ?? response.error ?? 'No access granted',
-      );
+      throw new CalendarAuthError('denied', response.error_description ?? response.error);
     }
     this.#token = response.access_token;
     this.#expiresAt = Date.now() + (response.expires_in ?? 3600) * 1000;
@@ -147,7 +151,7 @@ export class GoogleCalendar implements CalendarProvider {
   }
 
   async #call(url: string, init: RequestInit = {}): Promise<Response> {
-    if (!this.isConnected()) throw new CalendarAuthError('Calendar session expired. Sync again.');
+    if (!this.isConnected()) throw new CalendarAuthError('expired');
     const res = await this.fetchFn(url, {
       ...init,
       headers: {
@@ -158,7 +162,7 @@ export class GoogleCalendar implements CalendarProvider {
     });
     if (res.status === 401) {
       this.#token = null;
-      throw new CalendarAuthError('Calendar session expired. Sync again.');
+      throw new CalendarAuthError('expired');
     }
     if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
     return res;
