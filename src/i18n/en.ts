@@ -270,7 +270,8 @@ export const en = {
   'settings.importError': 'Could not import this file ({reason}).',
   'settings.deleteAll': 'Delete all my data',
   'settings.deleteConfirm': 'Delete every task and setting on this device? This cannot be undone.',
-  'settings.exportNote': 'Exports include your private codes but never your AI key.',
+  'settings.exportNote':
+    'Exports include your private codes but never your AI key or your calendar link.',
 
   'weekday.short.0': 'Su',
   'weekday.short.1': 'Mo',
