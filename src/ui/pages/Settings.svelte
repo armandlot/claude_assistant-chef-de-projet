@@ -8,6 +8,7 @@
   import { t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
   import TimeInput from '../components/TimeInput.svelte';
+  import GoogleGuide from '../components/GoogleGuide.svelte';
   import { AI_PROVIDERS, AI_PROVIDER_LIST } from '../../ai/providers';
   import type { AiProviderId } from '../../domain/types';
   import { dictationSupported } from '../../speech/dictation';
@@ -344,6 +345,7 @@
   {:else}
     <p class="faint">{t('settings.calendarNotConfigured')}</p>
   {/if}
+  {#if !app.demo}<GoogleGuide />{/if}
 </section>
 
 <section class="card sec">
@@ -460,7 +462,8 @@
 </section>
 
 <p class="faint version">
-  PO Pocket · v{__APP_VERSION__} · <a href="https://github.com/armandlot/po-pocket">GitHub</a>
+  PO Pocket · v{__APP_VERSION__} ·
+  <a href="https://github.com/armandlot/claude_assistant-chef-de-projet">GitHub</a>
 </p>
 
 <style>

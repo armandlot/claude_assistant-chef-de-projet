@@ -61,6 +61,33 @@ export const en = {
   'today.markDone': 'Mark as done',
   'today.error': 'Something went wrong: {message}',
 
+  'calendar.error.expired':
+    'Your calendar session has expired (Google tokens last one hour). Tap “Sync with my calendar” again.',
+  'calendar.error.denied':
+    'Google did not grant access to your calendar. If the app is in test mode, check that your account is listed as a test user.',
+  'calendar.error.unreachable': 'Could not reach Google. Check your connection and try again.',
+
+  'guide.google.title': 'How to connect your Google account',
+  'guide.google.step1': 'Tap “Sync with my calendar”. Google’s sign-in page opens.',
+  'guide.google.step2': 'Choose the Google account that holds your work calendar.',
+  'guide.google.step3':
+    'If Google says it “hasn’t verified this app”, tap “Continue”. This is normal while the app is in test mode.',
+  'guide.google.step4':
+    'Allow access to your calendar events. If there is a checkbox, tick it, otherwise nothing can be read.',
+  'guide.google.step5':
+    'You are back in PO Pocket: meetings and free slots appear under “Your day”. Tap “Book” on a task to put it in a free slot.',
+  'guide.google.note':
+    'Access lasts one hour and is kept only in memory. When it expires, or after reopening the app, tap Sync again: Google remembers your choice, so it takes a second. “Disconnect” revokes access.',
+  'guide.google.ownerTitle': 'Set up for this deployment (owner, once)',
+  'guide.google.owner1': 'In Google Cloud Console, enable the Google Calendar API.',
+  'guide.google.owner2':
+    'In Google Auth Platform, choose External, keep Testing, add your account as a test user and add the calendar.events scope.',
+  'guide.google.owner3':
+    'Create a Web application client. Add this app’s address under Authorized JavaScript origins (no trailing slash) and Authorized redirect URIs (with a trailing slash): {origin}',
+  'guide.google.owner4':
+    'Set the client ID as the build variable VITE_GOOGLE_CLIENT_ID of the hosting, then redeploy.',
+  'guide.google.more': 'Full guide',
+
   'tasks.title': 'All tasks',
   'tasks.open': 'Open',
   'tasks.done': 'Done',

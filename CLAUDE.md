@@ -6,7 +6,7 @@ Guidance for Claude Code (and humans) working in this repository.
 
 PO Pocket: a mobile-first, local-first PWA that merges a Product Owner's to-do list with the day's
 meetings and helps book task slots between meetings while protecting personal time.
-Static hosting only (GitHub Pages). No backend, no accounts. See `README.md` for the product view and
+Static hosting only (Cloudflare Workers static assets). No backend, no accounts. See `README.md` for the product view and
 `docs/decisions.md` for why things are the way they are.
 
 ## Commands
@@ -15,7 +15,7 @@ Static hosting only (GitHub Pages). No backend, no accounts. See `README.md` for
 - `npm test`: Vitest unit tests (domain logic, storage, providers with mocked `fetch`).
 - `npm run lint`: ESLint + Prettier check. `npm run format` fixes formatting.
 - `npm run check`: `svelte-check` (TypeScript across `.ts` and `.svelte`).
-- `npm run build`: production build into `dist/` (set `BASE_PATH=/repo-name/` for Pages).
+- `npm run build`: production build into `dist/`, served at the domain root by Cloudflare.
 
 Run `lint`, `check`, `test` and `build` before every commit. CI runs the same four.
 

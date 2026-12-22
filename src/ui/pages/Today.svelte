@@ -11,6 +11,7 @@
   import SlotPicker from '../components/SlotPicker.svelte';
   import Sheet from '../components/Sheet.svelte';
   import HandoffSheet from '../components/HandoffSheet.svelte';
+  import GoogleGuide from '../components/GoogleGuide.svelte';
 
   const tasks = $derived(sortedTasksForDay(app.tasks, app.today));
   const workMinutes = $derived(tasks.reduce((sum, x) => sum + app.durationOf(x), 0));
@@ -172,9 +173,11 @@
       {t('today.sync')}
     </button>
     <p class="faint center">{t('today.syncHint')}</p>
+    {#if !app.demo}<GoogleGuide />{/if}
   {:else}
     <button class="btn block" disabled>{t('today.sync')}</button>
     <p class="faint center">{t('today.calendarUnavailable')} <a href="?demo=1">Demo →</a></p>
+    <GoogleGuide />
   {/if}
 </footer>
 

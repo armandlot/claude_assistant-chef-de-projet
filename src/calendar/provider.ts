@@ -11,7 +11,7 @@ export interface CalendarProvider {
   readonly label: string;
   /** True when the provider is simulated (demo); the UI labels it clearly. */
   readonly simulated: boolean;
-  /** Starts the connection. May open a consent popup; must be called from a user gesture. */
+  /** Starts the connection. May leave the page for the provider's sign-in and come back. */
   connect(): Promise<void>;
   disconnect(): void;
   isConnected(): boolean;
@@ -22,4 +22,14 @@ export interface CalendarProvider {
   deleteEvent(id: string): Promise<void>;
 }
 
-export class CalendarAuthError extends Error {}
+/** Known reasons a calendar connection fails; the UI shows a translated message for each. */
+export type CalendarErrorCode = 'expired' | 'denied' | 'unreachable';
+
+export class CalendarAuthError extends Error {
+  constructor(
+    readonly code: CalendarErrorCode,
+    detail?: string,
+  ) {
+    super(detail ?? code);
+  }
+}

@@ -1,0 +1,9 @@
+# Always revalidate the files that drive PWA updates, so a new deploy reaches users on next launch.
+/sw.js
+  Cache-Control: no-cache
+/registerSW.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache

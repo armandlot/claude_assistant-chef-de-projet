@@ -2,6 +2,12 @@
   import { onMount } from 'svelte';
   import { t } from '../i18n/i18n.svelte';
   import { DemoCalendar } from '../calendar/demo';
+  import {
+    consumeGoogleRedirect,
+    GoogleCalendar,
+    googleCalendarAvailable,
+    googleClientId,
+  } from '../calendar/google';
   import { app, routeFromHash } from './state/app.svelte';
   import DemoBanner from './components/DemoBanner.svelte';
   import BottomNav from './components/BottomNav.svelte';
@@ -17,8 +23,17 @@
 
   onMount(() => {
     void (async () => {
+      // Back from Google's sign-in page? Take the token from the URL (and clean it) before routing.
+      const signIn = googleCalendarAvailable()
+        ? consumeGoogleRedirect()
+        : { kind: 'none' as const };
       await app.init(window.location);
       if (app.demo) await app.connectCalendar(new DemoCalendar(app.db));
+      else if (signIn.kind === 'token')
+        await app.connectCalendar(
+          GoogleCalendar.withToken(googleClientId(), signIn.token, signIn.expiresInSec),
+        );
+      else if (signIn.kind === 'error') app.error = t(`calendar.error.${signIn.code}`);
       else if (dictationSupported() && app.settings.mic === 'off' && !app.settings.micIntroSeen)
         micIntro = true;
     })();

@@ -4,8 +4,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
-// On GitHub Pages the app lives under /<repo-name>/. The deploy workflow sets BASE_PATH
-// from the repository name, so renaming the repo does not break the build.
+// Served at the domain root on Cloudflare. BASE_PATH stays available for hosting under a sub-path.
 const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({

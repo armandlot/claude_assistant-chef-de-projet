@@ -62,6 +62,35 @@ export const fr: Messages = {
   'today.markDone': 'Marquer comme fait',
   'today.error': 'Un problème est survenu : {message}',
 
+  'calendar.error.expired':
+    'Votre session agenda a expiré (les jetons Google durent une heure). Touchez à nouveau « Synchroniser avec mon agenda ».',
+  'calendar.error.denied':
+    'Google n’a pas donné accès à votre agenda. Si l’app est en mode test, vérifiez que votre compte figure parmi les utilisateurs de test.',
+  'calendar.error.unreachable':
+    'Impossible de joindre Google. Vérifiez votre connexion et réessayez.',
+
+  'guide.google.title': 'Connecter votre compte Google',
+  'guide.google.step1':
+    'Touchez « Synchroniser avec mon agenda ». La page de connexion Google s’ouvre.',
+  'guide.google.step2': 'Choisissez le compte Google qui contient votre agenda pro.',
+  'guide.google.step3':
+    'Si Google indique que « l’application n’a pas été validée », touchez « Continuer ». C’est normal tant que l’app est en mode test.',
+  'guide.google.step4':
+    'Autorisez l’accès aux événements de votre agenda. S’il y a une case à cocher, cochez-la, sinon rien ne pourra être lu.',
+  'guide.google.step5':
+    'Vous revenez dans PO Pocket : réunions et créneaux libres apparaissent sous « Votre journée ». Touchez « Réserver » sur une tâche pour la placer dans un créneau libre.',
+  'guide.google.note':
+    'L’accès dure une heure et reste uniquement en mémoire. Quand il expire, ou après avoir rouvert l’app, touchez à nouveau Synchroniser : Google se souvient de votre choix, c’est instantané. « Déconnecter » révoque l’accès.',
+  'guide.google.ownerTitle': 'Configuration de ce déploiement (propriétaire, une seule fois)',
+  'guide.google.owner1': 'Dans Google Cloud Console, activez Google Calendar API.',
+  'guide.google.owner2':
+    'Dans Google Auth Platform, choisissez External, laissez Testing, ajoutez votre compte en utilisateur de test et ajoutez le scope calendar.events.',
+  'guide.google.owner3':
+    'Créez un client « Web application ». Ajoutez l’adresse de cette app dans Authorized JavaScript origins (sans / final) et Authorized redirect URIs (avec / final) : {origin}',
+  'guide.google.owner4':
+    'Renseignez l’identifiant client dans la variable de build VITE_GOOGLE_CLIENT_ID de l’hébergement, puis redéployez.',
+  'guide.google.more': 'Guide complet',
+
   'tasks.title': 'Toutes les tâches',
   'tasks.open': 'En cours',
   'tasks.done': 'Terminées',
