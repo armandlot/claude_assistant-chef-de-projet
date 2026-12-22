@@ -10,6 +10,7 @@
   import DayTimeline from '../components/DayTimeline.svelte';
   import SlotPicker from '../components/SlotPicker.svelte';
   import Sheet from '../components/Sheet.svelte';
+  import HandoffSheet from '../components/HandoffSheet.svelte';
 
   const tasks = $derived(sortedTasksForDay(app.tasks, app.today));
   const workMinutes = $derived(tasks.reduce((sum, x) => sum + app.durationOf(x), 0));
@@ -47,6 +48,12 @@
           : 'today.greeting.evening',
     );
   });
+
+  // Tasks no AI has reviewed yet: they go into the copy-paste prompt.
+  const unreviewed = $derived(
+    tasks.filter((x) => !x.reviewedAt && x.scheduled?.date !== app.today),
+  );
+  let handoffOpen = $state(false);
 
   let bookingTask = $state<Task | null>(null);
   let personalOpen = $state(false);
@@ -98,6 +105,16 @@
 
 {#if app.error}
   <p class="error-banner" role="alert">{t('today.error', { message: app.error })}</p>
+{/if}
+
+{#if unreviewed.length}
+  <section class="handoff card">
+    <h2>✨ {t('handoff.cta.title')}</h2>
+    <p class="muted">{t('handoff.cta.body', { n: unreviewed.length })}</p>
+    <button class="btn accent" onclick={() => (handoffOpen = true)}>
+      {t('handoff.cta.button')}
+    </button>
+  </section>
 {/if}
 
 {#if app.calendarConnected}
@@ -160,6 +177,10 @@
     <p class="faint center">{t('today.calendarUnavailable')} <a href="?demo=1">Demo →</a></p>
   {/if}
 </footer>
+
+{#if handoffOpen}
+  <HandoffSheet tasks={unreviewed} {free} onclose={() => (handoffOpen = false)} />
+{/if}
 
 {#if bookingTask}
   <SlotPicker
@@ -249,6 +270,21 @@
 
   .section {
     margin-bottom: 1.5rem;
+  }
+
+  .handoff {
+    display: grid;
+    gap: 0.5rem;
+    justify-items: start;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    border: 1.5px solid #d9cdf3;
+    background: linear-gradient(135deg, #fff, #f6f3fe);
+  }
+
+  .handoff p {
+    margin: 0;
+    font-size: 0.9rem;
   }
 
   .section-head {

@@ -117,6 +117,25 @@ class AppState {
     await this.saveTask({ ...$state.snapshot(task), done });
   }
 
+  /** Applies a copy-paste AI suggestion to a task (fields and optional notes) and marks it reviewed. */
+  async applyReview(
+    id: string,
+    patch: Partial<Pick<Task, 'title' | 'typeId' | 'important' | 'urgent'>>,
+    notes?: string,
+  ): Promise<void> {
+    const task = this.tasks.find((t) => t.id === id);
+    if (!task) return;
+    const current = $state.snapshot(task) as Task;
+    const description = notes
+      ? [current.description, notes].filter((x) => x?.trim()).join('\n\n')
+      : current.description;
+    await this.saveTask({ ...current, ...patch, description, reviewedAt: Date.now() });
+  }
+
+  async markReviewed(id: string): Promise<void> {
+    await this.applyReview(id, {});
+  }
+
   async deleteTask(id: string): Promise<void> {
     const task = this.tasks.find((t) => t.id === id);
     if (task?.scheduled?.eventId) await this.unbook(id);

@@ -111,3 +111,25 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Why:** The consent dialog opens from inside the task form. Rendered in place, it was clipped by the
   form sheet's transform and Escape closed both, losing the draft. Found while testing the flow in
   Chromium with Playwright.
+
+## 013. Copy-paste review with the user's own AI ("handoff")
+
+- **Decision (PO, design by Claude):** Besides the own-key API mode, the app writes a ready-made prompt
+  for the AI the user already uses (any plan, free or paid). The user pastes it into that AI, then
+  pastes the answer back. The prompt follows a fixed structure (role, context, instructions, answer
+  format) and asks for one ```json block with short ids (`T1`, `T2`…). The app parses it, checks
+  every proposed start time against the free slots and against the other proposals, and shows each
+  task side by side. Nothing is applied or booked without a click. Two entry points: **Morning
+  review** on Today (every task no AI has reviewed yet, at most 12) and, in the task form, a
+  copy-paste review for one task. In the demo, a labelled sample answer shows the round trip.
+- **Privacy (PO):** work meeting titles are included in clear. Personal slots and protected ranges
+  only appear as "Busy (personal)": no code, no legend, no private label.
+- **Scheduling:** the brief ruled out automatic AI placement in v1. Here the AI only _proposes_ a start
+  time, and the user books each one. That keeps the spirit of the rule.
+- **Data:** tasks get an optional `reviewedAt`, set when a real AI review (own key or copy-paste) is
+  applied or explicitly kept. Optional field, so the export format stays at version 1.
+- **Alternatives:** Only the own-key mode (needs a paid API account, which most people don't have);
+  free-text answers (impossible to apply reliably).
+- **Why:** No key and no cost, and it works with whatever LLM subscription the user has: a stronger
+  model simply fills the optional `notes` and `summary` with more detail. The user sees exactly what
+  leaves the app, because they paste it themselves.
