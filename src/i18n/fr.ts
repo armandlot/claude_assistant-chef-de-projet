@@ -276,7 +276,8 @@ export const fr: Messages = {
   'settings.deleteAll': 'Supprimer toutes mes données',
   'settings.deleteConfirm':
     'Supprimer toutes les tâches et réglages de cet appareil ? Action irréversible.',
-  'settings.exportNote': 'L’export inclut vos codes privés mais jamais votre clé IA.',
+  'settings.exportNote':
+    'L’export inclut vos codes privés mais jamais votre clé IA ni votre lien d’agenda.',
 
   'weekday.short.0': 'Di',
   'weekday.short.1': 'Lu',
