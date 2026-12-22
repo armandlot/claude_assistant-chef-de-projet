@@ -131,33 +131,15 @@ npm run verify       # lint + type check + unit tests + production build
   [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md).
 - **Screenshots:** `npm run build && npm run preview`, then `node scripts/screenshots.cjs`.
 
-### Google Calendar setup (optional)
+### Google Calendar
 
-The live demo uses a simulated calendar. To connect a real Google Calendar on your own deployment:
+Connecting is one tap in the app: **Sync with my calendar**, sign in on Google's page, and your
+meetings and free slots appear. It works the same on a phone, in the installed app. The app also
+shows these steps itself.
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and **enable the
-   Google Calendar API**.
-2. **Google Auth Platform → Branding / Audience** (the OAuth consent screen): choose **External**, keep
-   the app in **Testing**, and add yourself (and any testers) as **test users**.
-3. Under **Data access**, add the scope `https://www.googleapis.com/auth/calendar.events`.
-4. **Clients → Create client → Web application.** Add your deployed URL exactly as the browser shows
-   it (e.g. `https://po-pocket.<account>.workers.dev`):
-   - **Authorized JavaScript origins:** `https://po-pocket.<account>.workers.dev` (no trailing slash)
-     and `http://localhost:5173`.
-   - **Authorized redirect URIs:** the same URLs **with** a trailing slash,
-     `https://po-pocket.<account>.workers.dev/` and `http://localhost:5173/`.
-
-   Sign-in is a full-page redirect, not a popup, so it works the same in a browser tab and in the
-   app installed on a phone.
-
-5. Copy the **client ID**. It is public by design, not a secret.
-   - **Local:** put it in `.env.local` as `VITE_GOOGLE_CLIENT_ID=...` (see `.env.example`).
-   - **Cloudflare:** in the Worker, open **Settings → Build → Variables and secrets** and add
-     `VITE_GOOGLE_CLIENT_ID` as a **build** variable (it is baked in at build time), then redeploy.
-
-> **Heads-up:** `calendar.events` is a **sensitive** scope. While the app is unverified, Google shows
-> an "unverified app" warning, and only listed test users (up to 100) can connect. Public use requires
-> Google's verification. Without a client ID, the app hides the Google option and keeps working.
+Each deployment needs a free Google OAuth client ID, set once by its owner. The full guide is in
+**[docs/google-calendar.md](docs/google-calendar.md)**: the steps for users, the one-time setup for
+the owner, troubleshooting, and how the sign-in works.
 
 ## Roadmap
 
