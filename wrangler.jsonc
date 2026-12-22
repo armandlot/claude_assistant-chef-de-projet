@@ -1,0 +1,9 @@
+// Cloudflare Workers static assets: serves the built PWA from ./dist. No Worker code, no backend.
+{
+  "name": "po-pocket",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+  },
+}

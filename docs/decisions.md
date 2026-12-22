@@ -133,3 +133,22 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
 - **Why:** No key and no cost, and it works with whatever LLM subscription the user has: a stronger
   model simply fills the optional `notes` and `summary` with more detail. The user sees exactly what
   leaves the app, because they paste it themselves.
+
+## 014. Cloudflare Workers static assets instead of GitHub Pages
+
+- **Decision (PO):** Host on Cloudflare (Workers static assets, Git-connected build), the PO's usual
+  platform. This replaces the hosting part of decision 002 and makes decision 006 (base path from
+  the repo name) unnecessary: the app is served at the domain root. The GitHub Pages workflow is
+  removed; `ci.yml` still runs lint, type check, tests and build on every push.
+- **Details:** `wrangler.jsonc` points at `./dist`. `public/_headers` sets no-cache on the service
+  worker, `index.html` and the manifest, so a new deploy reaches installed PWAs on their next launch.
+  `VITE_GOOGLE_CLIENT_ID` is a Cloudflare build variable.
+- **Still true:** no backend. The Worker has no code; it only serves files.
+
+## 015. Calendar errors carry a code and an actionable message
+
+- **Decision (Claude):** `CalendarAuthError` carries a code (`expired`, `popup_blocked`,
+  `popup_closed`, `denied`, `unreachable`) that the UI translates into a next step. An expired token
+  disconnects the calendar, so "Sync with my calendar" comes back.
+- **Why:** Google tokens last one hour and live only in memory (by design). Before the first real
+  connection, a raw "popup_failed_to_open" would have left the user stuck.

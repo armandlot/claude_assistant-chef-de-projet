@@ -1,7 +1,7 @@
-# Deploying to Cloudflare (planned)
+# Deploying to Cloudflare
 
-Status: **not done yet.** Do this once the app is ready. GitHub Pages is dropped; Cloudflare is the
-target host. The app is a static SPA/PWA, so it ships as **Workers static assets** (Cloudflare's
+Status: **live** since 2026-12-22. The repository changes in section 1 are done. GitHub Pages was
+dropped. The app is a static SPA/PWA, so it ships as **Workers static assets** (Cloudflare's
 recommended path for static sites). No Worker code and no backend are involved.
 
 ## 1. Repository changes

@@ -2,7 +2,7 @@
 
 **A pocket daily planner for Product Owners: your to-do list and your meetings in one view, with time booked for tasks and personal time protected.**
 
-**▶ [Open the live demo](https://armandlot.github.io/po-pocket/?demo=1)**: no sign-in, no key, fictional data. It loads in seconds.
+**▶ [Open the live demo](https://po-pocket.workers.dev/?demo=1)**: no sign-in, no key, fictional data. It loads in seconds.
 
 ![PO Pocket: the day at a glance, booking a slot, protected time with coded personal slots, and AI suggestions side by side](docs/screenshots/hero.png)
 
@@ -31,7 +31,7 @@ and book the important tasks into the free slots yourself. Lunch and sport stay 
 
 ## Try it with your own AI key (2 minutes)
 
-1. Open the [demo](https://armandlot.github.io/po-pocket/?demo=1), then **Settings → AI assistant**.
+1. Open the [demo](https://po-pocket.workers.dev/?demo=1), then **Settings → AI assistant**.
 2. Pick a provider and get a key:
 
 | Provider                      | Where                                                                              | Steps                                                                          |
@@ -125,9 +125,9 @@ npm run verify       # lint + type check + unit tests + production build
 - **Tests:** `npm test` runs the Vitest unit tests: scheduling (buffers, overlaps, weekday-protected
   ranges, edges of the day), sorting, labels, storage, export/import, providers with a mocked
   `fetch`, demo seed and dictionaries.
-- **Deploy:** pushing to `main` runs `.github/workflows/deploy.yml`, which tests, builds with
-  `BASE_PATH=/<repo-name>/` and publishes to GitHub Pages. One-time setup: **Settings → Pages →
-  Source: GitHub Actions**.
+- **Deploy:** Cloudflare Workers static assets (`wrangler.jsonc`). Cloudflare's Git integration
+  builds `main` with `npm ci && npm run build`, then runs `npx wrangler deploy`. Details are in
+  [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md).
 - **Screenshots:** `npm run build && npm run preview`, then `node scripts/screenshots.cjs`.
 
 ### Google Calendar setup (optional)
@@ -140,11 +140,12 @@ The live demo uses a simulated calendar. To connect a real Google Calendar on yo
    the app in **Testing**, and add yourself (and any testers) as **test users**.
 3. Under **Data access**, add the scope `https://www.googleapis.com/auth/calendar.events`.
 4. **Clients → Create client → Web application.** Under **Authorized JavaScript origins**, add
-   `https://<you>.github.io` and `http://localhost:5173`. No redirect URI is needed (token popup flow).
+   your deployed URL exactly as the browser shows it (e.g. `https://po-pocket.<account>.workers.dev`)
+   and `http://localhost:5173`. No redirect URI is needed (token popup flow).
 5. Copy the **client ID**. It is public by design, not a secret.
    - **Local:** put it in `.env.local` as `VITE_GOOGLE_CLIENT_ID=...` (see `.env.example`).
-   - **Pages:** add it in **Settings → Secrets and variables → Actions → Variables** as
-     `VITE_GOOGLE_CLIENT_ID`.
+   - **Cloudflare:** in the Worker, open **Settings → Build → Variables and secrets** and add
+     `VITE_GOOGLE_CLIENT_ID` as a **build** variable (it is baked in at build time), then redeploy.
 
 > **Heads-up:** `calendar.events` is a **sensitive** scope. While the app is unverified, Google shows
 > an "unverified app" warning, and only listed test users (up to 100) can connect. Public use requires
