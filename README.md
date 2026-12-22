@@ -73,8 +73,9 @@ task types. That is a few hundred tokens.
 - **AI key:** stored only in this browser and sent only to the provider you chose. Anyone with access
   to this browser profile can read it, so use a key with a low spending limit. JSON exports never
   contain it. **There is no author key and no fallback quota. Ever.**
-- **Google Calendar:** the `calendar.events` scope only, through Google Identity Services. The access
-  token lives in memory and expires within the hour. There is no refresh token and no stored
+- **Google Calendar:** the `calendar.events` scope only. You sign in on Google's own page and come
+  back to the app with an access token. The token is read from the address, removed from it at
+  once, and kept in memory. It expires within the hour. There is no refresh token and no stored
   identity. Disconnecting revokes it.
 - **Private codes:** the legend stays on the device. Calendar events get `Busy · <code>` and nothing
   else. Unit tests check that the meaning never appears in what is sent.
@@ -139,9 +140,16 @@ The live demo uses a simulated calendar. To connect a real Google Calendar on yo
 2. **Google Auth Platform → Branding / Audience** (the OAuth consent screen): choose **External**, keep
    the app in **Testing**, and add yourself (and any testers) as **test users**.
 3. Under **Data access**, add the scope `https://www.googleapis.com/auth/calendar.events`.
-4. **Clients → Create client → Web application.** Under **Authorized JavaScript origins**, add
-   your deployed URL exactly as the browser shows it (e.g. `https://po-pocket.<account>.workers.dev`)
-   and `http://localhost:5173`. No redirect URI is needed (token popup flow).
+4. **Clients → Create client → Web application.** Add your deployed URL exactly as the browser shows
+   it (e.g. `https://po-pocket.<account>.workers.dev`):
+   - **Authorized JavaScript origins:** `https://po-pocket.<account>.workers.dev` (no trailing slash)
+     and `http://localhost:5173`.
+   - **Authorized redirect URIs:** the same URLs **with** a trailing slash,
+     `https://po-pocket.<account>.workers.dev/` and `http://localhost:5173/`.
+
+   Sign-in is a full-page redirect, not a popup, so it works the same in a browser tab and in the
+   app installed on a phone.
+
 5. Copy the **client ID**. It is public by design, not a secret.
    - **Local:** put it in `.env.local` as `VITE_GOOGLE_CLIENT_ID=...` (see `.env.example`).
    - **Cloudflare:** in the Worker, open **Settings → Build → Variables and secrets** and add

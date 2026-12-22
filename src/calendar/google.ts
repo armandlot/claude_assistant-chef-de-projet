@@ -6,32 +6,10 @@ import { CalendarAuthError, type CalendarProvider } from './provider';
 /** Smallest scope that can both read the day's events and write new ones. */
 export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
-const GIS_SRC = 'https://accounts.google.com/gsi/client';
-
-/** Minimal typing of the Google Identity Services token client we use. */
-interface TokenResponse {
-  access_token?: string;
-  expires_in?: number;
-  error?: string;
-  error_description?: string;
-}
-interface TokenClient {
-  requestAccessToken(overrides?: { prompt?: string }): void;
-}
-interface GoogleOAuth2 {
-  initTokenClient(config: {
-    client_id: string;
-    scope: string;
-    callback: (r: TokenResponse) => void;
-    error_callback?: (e: { type: string; message?: string }) => void;
-  }): TokenClient;
-  revoke(token: string, done?: () => void): void;
-}
-declare global {
-  interface Window {
-    google?: { accounts?: { oauth2?: GoogleOAuth2 } };
-  }
-}
+const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+/** Anti-forgery value for the sign-in round trip. Only this random nonce is kept, never a token. */
+const STATE_KEY = 'po-pocket:google-oauth-state';
 
 interface GoogleEvent {
   id: string;
@@ -52,26 +30,72 @@ export function googleCalendarAvailable(): boolean {
   return googleClientId() !== '';
 }
 
-let gisLoading: Promise<GoogleOAuth2> | null = null;
+/**
+ * Where Google sends the user back after sign-in: the app's own root URL. It must be listed, exactly,
+ * under "Authorized redirect URIs" of the OAuth client.
+ */
+export function googleRedirectUri(origin = window.location.origin): string {
+  return `${origin}${import.meta.env.BASE_URL ?? '/'}`;
+}
 
-/** Loads the Google Identity Services script on demand (only when the user asks to connect). */
-function loadGis(): Promise<GoogleOAuth2> {
-  if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
-  gisLoading ??= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = GIS_SRC;
-    s.async = true;
-    s.onload = () =>
-      window.google?.accounts?.oauth2
-        ? resolve(window.google.accounts.oauth2)
-        : reject(new CalendarAuthError('unreachable'));
-    s.onerror = () => {
-      gisLoading = null;
-      reject(new CalendarAuthError('unreachable'));
-    };
-    document.head.appendChild(s);
+/**
+ * Sign-in URL for Google's OAuth 2.0 flow for browser apps (token in the URL fragment).
+ * A full-page redirect is used instead of a popup: popups are unreliable in installed PWAs,
+ * especially on phones, while a redirect works the same in a tab and in the installed app.
+ */
+export function googleAuthUrl(clientId: string, redirectUri: string, state: string): string {
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'token',
+    scope: GOOGLE_CALENDAR_SCOPE,
+    include_granted_scopes: 'true',
+    state,
   });
-  return gisLoading;
+  return `${AUTH_URL}?${params}`;
+}
+
+/** Leaves the app for Google's sign-in page; Google sends the user back with a short-lived token. */
+export function startGoogleSignIn(clientId: string): void {
+  const state = crypto.randomUUID();
+  sessionStorage.setItem(STATE_KEY, state);
+  window.location.assign(googleAuthUrl(clientId, googleRedirectUri(), state));
+}
+
+export type GoogleRedirectResult =
+  | { kind: 'none' }
+  | { kind: 'token'; token: string; expiresInSec: number }
+  | { kind: 'error'; code: 'denied' };
+
+/**
+ * Reads Google's answer from the URL fragment after sign-in (`#access_token=…&state=…` or
+ * `#error=…`). Pure: the caller removes the fragment from the address bar right away.
+ */
+export function parseGoogleRedirect(
+  hash: string,
+  expectedState: string | null,
+): GoogleRedirectResult {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const token = params.get('access_token');
+  const error = params.get('error');
+  if (!token && !error) return { kind: 'none' };
+  if (!expectedState || params.get('state') !== expectedState)
+    return { kind: 'error', code: 'denied' };
+  if (error || !token) return { kind: 'error', code: 'denied' };
+  return { kind: 'token', token, expiresInSec: Number(params.get('expires_in')) || 3600 };
+}
+
+/**
+ * Call once at startup, before routing: consumes a sign-in answer if the app was just reopened by
+ * Google, and cleans the address bar so the token never stays in the URL or the history.
+ */
+export function consumeGoogleRedirect(): GoogleRedirectResult {
+  const result = parseGoogleRedirect(window.location.hash, sessionStorage.getItem(STATE_KEY));
+  if (result.kind !== 'none') {
+    sessionStorage.removeItem(STATE_KEY);
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/today`);
+  }
+  return result;
 }
 
 /** Converts a Google event into the app's minutes-in-day model; `null` if it should be ignored. */
@@ -93,8 +117,9 @@ export function mapGoogleEvent(e: GoogleEvent, day: DateStr): CalendarEvent | nu
 }
 
 /**
- * Google Calendar through Google Identity Services (token model) and direct REST calls.
- * The access token lives only in this object's memory: no storage, no refresh token, no backend.
+ * Google Calendar with direct REST calls. The access token comes from the sign-in redirect and lives
+ * only in this object's memory: no storage, no refresh token, no backend. It expires within the hour;
+ * signing in again is one tap (Google remembers the consent).
  */
 export class GoogleCalendar implements CalendarProvider {
   readonly id = 'google';
@@ -106,44 +131,39 @@ export class GoogleCalendar implements CalendarProvider {
   constructor(
     private readonly clientId: string,
     private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
-    private readonly gis: () => Promise<GoogleOAuth2> = loadGis,
+    private readonly signIn: (clientId: string) => void = startGoogleSignIn,
   ) {}
 
-  async connect(): Promise<void> {
-    const oauth2 = await this.gis();
-    const response = await new Promise<TokenResponse>((resolve, reject) => {
-      const client = oauth2.initTokenClient({
-        client_id: this.clientId,
-        scope: GOOGLE_CALENDAR_SCOPE,
-        callback: resolve,
-        error_callback: (err) =>
-          reject(
-            new CalendarAuthError(
-              err.type === 'popup_failed_to_open' ? 'popup_blocked' : 'popup_closed',
-              err.message,
-            ),
-          ),
-      });
-      client.requestAccessToken({ prompt: '' });
-    });
-    if (!response.access_token) {
-      throw new CalendarAuthError('denied', response.error_description ?? response.error);
-    }
-    this.#token = response.access_token;
-    this.#expiresAt = Date.now() + (response.expires_in ?? 3600) * 1000;
+  /** A provider already holding the token returned by the sign-in redirect. */
+  static withToken(
+    clientId: string,
+    token: string,
+    expiresInSec: number,
+    fetchFn?: typeof fetch,
+  ): GoogleCalendar {
+    const cal = new GoogleCalendar(clientId, fetchFn);
+    cal.#token = token;
+    cal.#expiresAt = Date.now() + expiresInSec * 1000;
+    return cal;
   }
 
-  /** For tests: inject a token without the popup. */
-  setTokenForTests(token: string, ttlSec = 3600): void {
-    this.#token = token;
-    this.#expiresAt = Date.now() + ttlSec * 1000;
+  /** Without a valid token, leaves for Google's sign-in page; the app reopens connected. */
+  async connect(): Promise<void> {
+    if (this.isConnected()) return;
+    this.signIn(this.clientId);
+    // The page is navigating away; never resolve so the UI does not flash an error meanwhile.
+    await new Promise<never>(() => {});
   }
 
   disconnect(): void {
     const token = this.#token;
     this.#token = null;
     this.#expiresAt = 0;
-    if (token) window.google?.accounts?.oauth2?.revoke(token);
+    if (token) {
+      void this.fetchFn(`${REVOKE_URL}?token=${encodeURIComponent(token)}`, {
+        method: 'POST',
+      }).catch(() => {});
+    }
   }
 
   isConnected(): boolean {
@@ -152,14 +172,19 @@ export class GoogleCalendar implements CalendarProvider {
 
   async #call(url: string, init: RequestInit = {}): Promise<Response> {
     if (!this.isConnected()) throw new CalendarAuthError('expired');
-    const res = await this.fetchFn(url, {
-      ...init,
-      headers: {
-        Authorization: `Bearer ${this.#token}`,
-        'Content-Type': 'application/json',
-        ...init.headers,
-      },
-    });
+    let res: Response;
+    try {
+      res = await this.fetchFn(url, {
+        ...init,
+        headers: {
+          Authorization: `Bearer ${this.#token}`,
+          'Content-Type': 'application/json',
+          ...init.headers,
+        },
+      });
+    } catch {
+      throw new CalendarAuthError('unreachable');
+    }
     if (res.status === 401) {
       this.#token = null;
       throw new CalendarAuthError('expired');

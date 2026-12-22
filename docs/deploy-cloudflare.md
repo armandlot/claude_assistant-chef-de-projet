@@ -53,7 +53,8 @@ Alternative: deploy from GitHub Actions with `cloudflare/wrangler-action`, using
 ## 3. After the first deploy
 
 - **Google OAuth client** (if Calendar is used): add the Cloudflare URL (and the custom domain) to
-  **Authorized JavaScript origins**.
+  **Authorized JavaScript origins** (no trailing slash) and to **Authorized redirect URIs** (with a
+  trailing slash). Then set `VITE_GOOGLE_CLIENT_ID` as a build variable and redeploy.
 - **Check:**
   - `/?demo=1` loads
   - a deep link like `/#/settings` works

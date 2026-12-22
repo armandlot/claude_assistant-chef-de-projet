@@ -152,3 +152,23 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
   disconnects the calendar, so "Sync with my calendar" comes back.
 - **Why:** Google tokens last one hour and live only in memory (by design). Before the first real
   connection, a raw "popup_failed_to_open" would have left the user stuck.
+
+## 016. Google sign-in by full-page redirect, not a popup
+
+- **Decision (PO goal, design by Claude):** "Sync with my calendar" sends the user to Google's sign-in
+  page (OAuth 2.0 for browser apps, `response_type=token`, scope `calendar.events`) and Google sends
+  them back to the app root. At startup, before routing, the app reads the token from the URL
+  fragment, checks the anti-forgery `state`, and cleans the address bar. The token stays in memory
+  only. Only the random `state` value is kept in `sessionStorage` during the round trip. The Google
+  Identity Services script is no longer loaded.
+- **Alternatives:** The GIS popup token client (the first version). Popups are unreliable in installed
+  PWAs, especially on phones, where the popup can open outside the app and never report back. A
+  backend authorization-code flow would add a server and refresh tokens, which the brief rules out.
+- **Why:** The goal is "on my phone, in the installed app, I sign in to Google and my slots appear".
+  A redirect works the same in a tab and in a standalone PWA. Once Google remembers the consent, a
+  new sync after the one-hour expiry is a quick round trip.
+- **Requires:** the app URL, with a trailing slash, under **Authorized redirect URIs** of the OAuth
+  client.
+- **Tested:** end to end in Chromium against a fake Google endpoint (sign-in, return, events shown,
+  booking written, no token left in the URL or in storage). Not yet tried on a real phone with a real
+  Google account.
