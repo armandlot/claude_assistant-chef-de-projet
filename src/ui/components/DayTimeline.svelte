@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { legendMeaning } from '../../domain/labels';
+  import { legendMeaning, personalCodeOf } from '../../domain/labels';
   import { protectedRangesForDay } from '../../domain/scheduling';
   import { formatHHMM } from '../../domain/time';
   import type { Interval } from '../../domain/types';
@@ -21,14 +21,12 @@
     | { kind: 'protected'; id: string; start: number; end: number; title: string }
     | { kind: 'free'; id: string; start: number; end: number };
 
-  const PERSONAL = /^Busy · (.+)$/;
-
   const items = $derived.by<Item[]>(() => {
     const list: Item[] = [];
     for (const e of app.events) {
       if (e.allDay) continue;
       const task = app.tasks.find((x) => x.scheduled?.eventId === e.id);
-      const personal = PERSONAL.exec(e.title);
+      const code = personalCodeOf(e.title);
       if (task)
         list.push({
           kind: 'booked',
@@ -38,14 +36,14 @@
           title: task.title,
           taskId: task.id,
         });
-      else if (personal?.[1])
+      else if (code)
         list.push({
           kind: 'personal',
           id: e.id,
           start: e.start,
           end: e.end,
           title: e.title,
-          note: legendMeaning(app.settings.legend, personal[1]),
+          note: legendMeaning(app.settings.legend, code),
         });
       else
         list.push({

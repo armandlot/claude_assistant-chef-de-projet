@@ -5,7 +5,7 @@
   /** Moves the sheet to <body> so a sheet opened from inside another is never clipped by it. */
   function portal(node: HTMLElement) {
     document.body.appendChild(node);
-    return { destroy: () => node.remove() };
+    return () => node.remove();
   }
 </script>
 
@@ -32,7 +32,7 @@
 
 <svelte:window {onkeydown} />
 
-<div class="layer" use:portal>
+<div class="layer" {@attach portal}>
   <div class="backdrop" onclick={onclose} aria-hidden="true"></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
     <header>

@@ -37,6 +37,8 @@ export interface Task {
   done: boolean;
   createdAt: number;
   scheduled?: ScheduledSlot;
+  /** When an AI (own key or copy-paste) last reviewed this task; unreviewed tasks go in the next prompt. */
+  reviewedAt?: number;
 }
 
 /** 0 = Sunday ... 6 = Saturday, like `Date.prototype.getDay()`. */

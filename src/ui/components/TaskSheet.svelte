@@ -11,6 +11,9 @@
   import { simulatedSuggestion } from '../../ai/simulated';
   import { suggestWithProvider } from '../../ai/suggest';
   import type { Suggestion } from '../../ai/types';
+  import { buildHandoffPrompt, HandoffParseError, parseHandoffAnswer } from '../../ai/handoff';
+  import CopyPrompt from './CopyPrompt.svelte';
+  import type { Task } from '../../domain/types';
 
   let { taskId }: { taskId: string | null } = $props();
 
@@ -34,6 +37,64 @@
   let suggestion = $state<Suggestion | null>(null);
   let aiBusy = $state(false);
   let aiError = $state<string | null>(null);
+  /** Where the current suggestion came from: own key, simulated, or copy-paste with the user's AI. */
+  let source = $state<'key' | 'simulated' | 'handoff'>('simulated');
+  /** True once a real AI (own key or copy-paste) reviewed this draft; the task leaves the morning prompt. */
+  let reviewed = $state(false);
+
+  // ---- Copy-paste review with the user's own AI, for this one task ----
+  let handoffOpen = $state(false);
+  let handoffAnswer = $state('');
+  let handoffError = $state<string | null>(null);
+  let handoffNotes = $state<string | null>(null);
+  const draftTask = (): Task => ({
+    id: 'draft',
+    title,
+    description,
+    typeId,
+    dueDate,
+    important,
+    urgent,
+    done: false,
+    createdAt: 0,
+  });
+  const handoffPrompt = $derived(
+    handoffOpen
+      ? buildHandoffPrompt({
+          day: app.today,
+          language: app.settings.language,
+          tasks: [draftTask()],
+          types: $state.snapshot(app.taskTypes),
+          defaultDurationMin: app.settings.defaultDurationMin,
+        })
+      : null,
+  );
+
+  function readHandoff() {
+    if (!handoffPrompt) return;
+    handoffError = null;
+    try {
+      const item = parseHandoffAnswer(handoffAnswer, handoffPrompt.context).items[0];
+      if (!item) throw new HandoffParseError('no-tasks');
+      suggestion = item.suggestion;
+      source = 'handoff';
+      handoffNotes = item.notes ?? null;
+      reviewed = true;
+      handoffOpen = false;
+      handoffAnswer = '';
+    } catch (e) {
+      handoffError = t('handoff.error', {
+        reason: e instanceof HandoffParseError ? e.message : String(e),
+      });
+    }
+  }
+
+  function addNotes() {
+    if (!handoffNotes) return;
+    description = [description, handoffNotes].filter((x) => x.trim()).join('\n\n');
+    showMore = true;
+    handoffNotes = null;
+  }
 
   async function review() {
     if (!title.trim()) {
@@ -52,6 +113,8 @@
       suggestion = aiSettings
         ? await suggestWithProvider($state.snapshot(aiSettings), input)
         : simulatedSuggestion(input);
+      source = aiSettings ? 'key' : 'simulated';
+      if (aiSettings) reviewed = true;
     } catch (e) {
       aiError = e instanceof Error ? e.message : String(e);
     } finally {
@@ -97,6 +160,7 @@
       important,
       urgent,
       scheduled: initial?.scheduled,
+      reviewedAt: reviewed ? Date.now() : initial?.reviewedAt,
     });
     close();
   }
@@ -131,8 +195,12 @@
       <AiCompare
         mine={{ title, typeId, important, urgent }}
         {suggestion}
-        providerLabel={aiSettings ? AI_PROVIDERS[aiSettings.provider].label : 'AI'}
-        simulated={!aiSettings}
+        providerLabel={source === 'key' && aiSettings
+          ? AI_PROVIDERS[aiSettings.provider].label
+          : source === 'handoff'
+            ? t('handoff.yourAi')
+            : 'AI'}
+        simulated={source === 'simulated'}
         onapply={applySuggestion}
         ondismiss={() => (suggestion = null)}
       />
@@ -149,6 +217,39 @@
         {#if aiError}<small class="err" role="alert">
             {t('ai.error', { message: aiError })}
           </small>{/if}
+        <button
+          type="button"
+          class="btn ghost small handoff-link"
+          disabled={!title.trim()}
+          onclick={() => (handoffOpen = !handoffOpen)}
+        >
+          {t('handoff.taskCopy')}
+        </button>
+        {#if handoffOpen && handoffPrompt}
+          <div class="handoff">
+            <p class="faint">{t('handoff.taskCopyHint')}</p>
+            <CopyPrompt text={handoffPrompt.text} />
+            <textarea
+              class="input"
+              bind:value={handoffAnswer}
+              placeholder={t('handoff.pastePlaceholder')}></textarea>
+            <button
+              type="button"
+              class="btn small primary"
+              disabled={!handoffAnswer.trim()}
+              onclick={readHandoff}
+            >
+              {t('handoff.read')}
+            </button>
+            {#if handoffError}<small class="err" role="alert">{handoffError}</small>{/if}
+          </div>
+        {/if}
+      </div>
+    {/if}
+    {#if handoffNotes}
+      <div class="notes-offer">
+        <p><strong>{t('handoff.notes')}:</strong> {handoffNotes}</p>
+        <button type="button" class="btn small" onclick={addNotes}>{t('handoff.addNotes')}</button>
       </div>
     {/if}
 
@@ -267,6 +368,35 @@
     display: grid;
     gap: 0.3rem;
     justify-items: start;
+  }
+
+  .handoff-link {
+    padding-left: 0;
+    color: var(--brand-2);
+  }
+
+  .handoff {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px dashed #d9cdf3;
+    border-radius: 12px;
+  }
+
+  .handoff p,
+  .notes-offer p {
+    margin: 0;
+  }
+
+  .notes-offer {
+    display: grid;
+    gap: 0.4rem;
+    justify-items: start;
+    font-size: 0.88rem;
+    background: #f6f3fe;
+    padding: 0.6rem 0.75rem;
+    border-radius: 10px;
   }
 
   .ai {

@@ -26,3 +26,8 @@ export function taskSlotEvent(task: Pick<Task, 'title'>): CalendarEventDraft {
 export function legendMeaning(legend: readonly LegendEntry[], code: string): string | undefined {
   return legend.find((l) => l.code.toLowerCase() === code.trim().toLowerCase())?.meaning;
 }
+
+/** The code of a personal slot event (`"Busy · P1"` -> `"P1"`), or `undefined` for other events. */
+export function personalCodeOf(title: string): string | undefined {
+  return /^Busy · (.+)$/.exec(title)?.[1];
+}
