@@ -141,10 +141,12 @@ hosting. The full guide, with troubleshooting, is in
 
 ## Roadmap
 
+The detailed backlog, including ideas to help people beat procrastination, is in
+[docs/ideas.md](docs/ideas.md).
+
 - Cross-device sync through the user's own Google Drive app-data folder (still no backend)
 - Outlook calendar provider
 - Real task connectors: Todoist, Google Tasks, Notion
-- AI-assisted scheduling proposals (still confirmed by the user)
 - Local or on-device models for AI review
 - Android TWA wrapper
 - Meeting notes, sprint preparation, weekly review
