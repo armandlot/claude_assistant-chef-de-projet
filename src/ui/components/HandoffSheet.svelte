@@ -9,6 +9,7 @@
   import { sampleHandoffAnswer } from '../../ai/handoffSample';
   import { quadrantOf } from '../../domain/eisenhower';
   import { protectedRangesForDay } from '../../domain/scheduling';
+  import { topTasks } from '../../domain/top';
   import { formatHHMM } from '../../domain/time';
   import type { Interval, Task } from '../../domain/types';
   import { untrack } from 'svelte';
@@ -27,6 +28,7 @@
       tasks: $state.snapshot(tasks) as Task[],
       types: $state.snapshot(app.taskTypes),
       defaultDurationMin: app.settings.defaultDurationMin,
+      pickTop: true,
       schedule: app.calendarConnected
         ? {
             events: $state.snapshot(app.events),
@@ -74,7 +76,16 @@
     (result?.items ?? []).flatMap((item) => {
       const task = taskOf(item.taskId);
       const mine = originals[item.taskId] ?? task;
-      return task && mine ? [{ item, task, mine }] : [];
+      if (!task || !mine) return [];
+      // Already reviewed and nothing new to decide: only its place in the top 3 or day mattered.
+      const { title, typeId, important, urgent } = item.suggestion;
+      const same =
+        title === mine.title &&
+        (!typeId || typeId === mine.typeId) &&
+        important === mine.important &&
+        urgent === mine.urgent;
+      if (mine.reviewedAt && same && !item.slot && !item.notes) return [];
+      return [{ item, task, mine }];
     }),
   );
 
@@ -99,8 +110,15 @@
   }
 
   async function applyAll() {
-    for (const item of result?.items ?? []) if (!status[item.taskId]) await apply(item);
+    for (const { item } of rows) if (!status[item.taskId]) await apply(item);
+    if (result?.top.length) await app.setTop(result.top);
   }
+
+  const topSet = $derived(
+    Boolean(result?.top.length) &&
+      topTasks(app.tasks, app.today).length === result?.top.length &&
+      result.top.every((id) => taskOf(id)?.topDate === app.today),
+  );
 
   async function book(item: HandoffItem) {
     if (!item.slot) return;
@@ -147,6 +165,25 @@
       </div>
       {#if result.summary}
         <p class="summary"><strong>{t('handoff.summary')}:</strong> {result.summary}</p>
+      {/if}
+      {#if result.top.length}
+        <article class="item card">
+          <strong>★ {t('top.title')}</strong>
+          <ol class="names">
+            {#each result.top as id (id)}<li>{taskOf(id)?.title}</li>{/each}
+          </ol>
+          {#if topSet}
+            <span class="done">✓ {t('top.set')}</span>
+          {:else}
+            <button
+              type="button"
+              class="btn small primary"
+              onclick={() => app.setTop(result?.top ?? [])}
+            >
+              {t('top.use')}
+            </button>
+          {/if}
+        </article>
       {/if}
       {#if result.unknownIds.length}
         <p class="faint">{t('handoff.unknown', { ids: result.unknownIds.join(', ') })}</p>

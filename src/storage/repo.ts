@@ -1,8 +1,11 @@
 import { DEFAULT_SETTINGS, DEFAULT_TASK_TYPES } from '../domain/defaults';
+import { slotLength } from '../domain/rhythm';
 import type { Settings, Task, TaskType } from '../domain/types';
 import type { Db } from './db';
 
 const SETTINGS_KEY = 'settings';
+/** Set once task types follow the half-hour rhythm with breaks included (decision 018). */
+export const TYPES_RHYTHM_KEY = 'typesRhythm';
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -30,11 +33,20 @@ export async function listTaskTypes(db: Db): Promise<TaskType[]> {
   if (rows.length === 0 && !(await db.get('kv', 'typesSeeded'))) {
     await saveTaskTypes(db, DEFAULT_TASK_TYPES);
     await db.put('kv', true, 'typesSeeded');
+    await db.put('kv', true, TYPES_RHYTHM_KEY);
     return DEFAULT_TASK_TYPES.map((t) => ({ ...t }));
   }
-  return rows
+  const types = rows
     .sort((a, b) => a.order - b.order)
-    .map(({ id, name, durationMin }) => ({ id, name, durationMin }));
+    .map(({ id, name, durationMin }) => ({ id, name, durationMin: slotLength(durationMin) }));
+  if (!(await db.get('kv', TYPES_RHYTHM_KEY))) {
+    // Once: the old 120 min default becomes two full blocks of 75 + 15 min.
+    for (const t of types)
+      if (t.id === 'time-consuming' && t.durationMin === 120) t.durationMin = 180;
+    await saveTaskTypes(db, types);
+    await db.put('kv', true, TYPES_RHYTHM_KEY);
+  }
+  return types;
 }
 
 export async function saveTaskTypes(db: Db, types: readonly TaskType[]): Promise<void> {
@@ -48,7 +60,9 @@ export async function saveTaskTypes(db: Db, types: readonly TaskType[]): Promise
 
 export async function loadSettings(db: Db): Promise<Settings> {
   const stored = (await db.get('kv', SETTINGS_KEY)) as Partial<Settings> | undefined;
-  return { ...structuredClone(DEFAULT_SETTINGS), ...stored };
+  const settings = { ...structuredClone(DEFAULT_SETTINGS), ...stored };
+  settings.defaultDurationMin = slotLength(settings.defaultDurationMin);
+  return settings;
 }
 
 export async function saveSettings(db: Db, settings: Settings): Promise<void> {

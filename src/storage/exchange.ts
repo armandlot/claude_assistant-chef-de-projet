@@ -8,11 +8,13 @@ import {
   putTask,
   saveSettings,
   saveTaskTypes,
+  TYPES_RHYTHM_KEY,
   wipe,
 } from './repo';
 
 export const EXPORT_FORMAT = 'po-pocket-export';
-export const EXPORT_VERSION = 1;
+/** 2: slot lengths include the break (30 min steps); tasks may have a top 3 day and a feeling. */
+export const EXPORT_VERSION = 2;
 
 export interface ExportFile {
   format: typeof EXPORT_FORMAT;
@@ -55,7 +57,9 @@ function validTask(v: unknown): v is Task {
     typeof v.important === 'boolean' &&
     typeof v.urgent === 'boolean' &&
     typeof v.done === 'boolean' &&
-    typeof v.createdAt === 'number'
+    typeof v.createdAt === 'number' &&
+    (v.topDate === undefined || isDate(v.topDate)) &&
+    (v.feeling === undefined || [1, 2, 3, 4, 5].includes(v.feeling as number))
   );
 }
 
@@ -108,6 +112,8 @@ export async function importData(db: Db, file: ExportFile): Promise<void> {
   await wipe(db);
   await saveTaskTypes(db, file.taskTypes);
   await db.put('kv', true, 'typesSeeded');
+  // Version 1 files still need the one-time conversion in `listTaskTypes`.
+  if (file.version >= 2) await db.put('kv', true, TYPES_RHYTHM_KEY);
   for (const t of file.tasks) await putTask(db, t);
   await saveSettings(db, settings);
 }

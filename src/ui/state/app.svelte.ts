@@ -1,4 +1,6 @@
 import { durationFor } from '../../domain/defaults';
+import { slotLength } from '../../domain/rhythm';
+import { MAX_TOP, topTasks } from '../../domain/top';
 import { personalSlotEvent, taskSlotEvent } from '../../domain/labels';
 import { toDateStr } from '../../domain/time';
 import type { CalendarEvent, Interval, Settings, Task, TaskType } from '../../domain/types';
@@ -11,7 +13,7 @@ import type { TaskConnector } from '../../connectors/tasks/connector';
 import { InternalTaskConnector } from '../../connectors/tasks/internal';
 import { browserLanguage, setLanguage, t } from '../../i18n/i18n.svelte';
 
-export type Route = 'today' | 'tasks' | 'settings';
+export type Route = 'today' | 'tasks' | 'focus' | 'settings';
 
 /** Draft used by the task form; ids and timestamps are added on save. */
 export type TaskDraft = Omit<Task, 'id' | 'createdAt' | 'done'> &
@@ -144,6 +146,36 @@ class AppState {
     this.tasks = this.tasks.filter((t) => t.id !== id);
   }
 
+  // ---------- Top 3 of the day ----------
+
+  /** Replaces today's top 3. */
+  async setTop(ids: readonly string[]): Promise<void> {
+    const keep = ids.slice(0, MAX_TOP);
+    for (const task of [...this.tasks]) {
+      const wanted = keep.includes(task.id);
+      if (wanted === (task.topDate === this.today)) continue;
+      await this.saveTask({
+        ...$state.snapshot(task),
+        topDate: wanted ? this.today : undefined,
+      });
+    }
+  }
+
+  /** Adds or removes a task; adding a fourth one does nothing. */
+  async toggleTop(id: string): Promise<void> {
+    const ids = topTasks(this.tasks, this.today).map((t) => t.id);
+    if (ids.includes(id)) await this.setTop(ids.filter((x) => x !== id));
+    else if (ids.length < MAX_TOP) await this.setTop([...ids, id]);
+  }
+
+  /** The app can stay open overnight: a new day brings a new top 3 and new events. */
+  async refreshDay(): Promise<void> {
+    const today = toDateStr(new Date());
+    if (this.demo || today === this.today) return;
+    this.today = today;
+    await this.refreshEvents();
+  }
+
   // ---------- Settings ----------
 
   async updateSettings(patch: Partial<Settings>): Promise<void> {
@@ -158,8 +190,8 @@ class AppState {
   }
 
   async updateTaskTypes(types: TaskType[]): Promise<void> {
-    this.taskTypes = types;
-    await repo.saveTaskTypes(this.db, $state.snapshot(types) as TaskType[]);
+    this.taskTypes = types.map((t) => ({ ...t, durationMin: slotLength(t.durationMin) }));
+    await repo.saveTaskTypes(this.db, $state.snapshot(this.taskTypes) as TaskType[]);
   }
 
   async wipeAll(): Promise<void> {
@@ -246,7 +278,11 @@ class AppState {
     if (!task || !this.calendar) return;
     this.error = null;
     try {
-      const eventId = await this.calendar.createEvent(this.today, slot, taskSlotEvent(task));
+      const eventId = await this.calendar.createEvent(
+        this.today,
+        slot,
+        taskSlotEvent(task, slot.end - slot.start),
+      );
       await this.saveTask({
         ...$state.snapshot(task),
         scheduled: { date: this.today, start: slot.start, end: slot.end, eventId },
@@ -296,7 +332,7 @@ class AppState {
 
 export function routeFromHash(hash: string): Route {
   const r = hash.replace(/^#\/?/, '');
-  return r === 'tasks' || r === 'settings' ? r : 'today';
+  return r === 'tasks' || r === 'focus' || r === 'settings' ? r : 'today';
 }
 
 function messageOf(e: unknown): string {

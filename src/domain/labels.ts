@@ -1,3 +1,4 @@
+import { workBlocks } from './rhythm';
 import type { LegendEntry, Task } from './types';
 
 /** Marker stored in the event's private properties so the app can recognise its own bookings. */
@@ -18,8 +19,13 @@ export function personalSlotEvent(code: string): CalendarEventDraft {
 }
 
 /** Event text for a work task: the task title is fine to share; the description stays local. */
-export function taskSlotEvent(task: Pick<Task, 'title'>): CalendarEventDraft {
-  return { summary: `Focus: ${task.title}`, description: 'Booked with PO Pocket' };
+export function taskSlotEvent(task: Pick<Task, 'title'>, slotMin?: number): CalendarEventDraft {
+  const rhythm = slotMin
+    ? workBlocks(slotMin)
+        .map((b) => `${b.work} min focus, ${b.pause} min break`)
+        .join('\n') + '\n'
+    : '';
+  return { summary: `Focus: ${task.title}`, description: `${rhythm}Booked with PO Pocket` };
 }
 
 /** Local-only lookup of a code's meaning, for display on this device. */

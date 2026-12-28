@@ -66,6 +66,7 @@ export function demoTasks(today: string, now = Date.now()): Task[] {
     }),
     task({
       title: 'Prepare the stakeholder update for Thursday',
+      feeling: 4,
       description: 'Reuse last sprint’s metrics slide. Link: https://example.com/metrics',
       typeId: 'big',
       dueDate: d(3),
@@ -74,6 +75,7 @@ export function demoTasks(today: string, now = Date.now()): Task[] {
     }),
     task({
       title: 'Write PRD draft: AI-assisted onboarding',
+      feeling: 2,
       typeId: 'time-consuming',
       dueDate: d(7),
       startDate: d(-2),
@@ -82,6 +84,7 @@ export function demoTasks(today: string, now = Date.now()): Task[] {
     }),
     task({
       title: 'Answer the vendor questionnaire on data retention',
+      feeling: 5,
       typeId: 'quick-win',
       dueDate: d(1),
       important: false,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  candidateSlots,
+  bestSlot,
   computeFreeSlots,
   fitsInFree,
   mergeIntervals,
@@ -178,36 +178,15 @@ describe('computeFreeSlots', () => {
   });
 });
 
-describe('candidateSlots', () => {
+describe('slotOptions', () => {
   const free = [
-    { start: h('08:00'), end: h('08:30') },
     { start: h('09:25'), end: h('10:00') },
+    { start: h('11:10'), end: h('11:30') },
     { start: h('14:00'), end: h('19:00') },
   ];
 
-  it('proposes one slot per gap that is long enough, at the start of the gap', () => {
-    expect(candidateSlots(free, 30)).toEqual([
-      { start: h('08:00'), end: h('08:30') },
-      { start: h('09:25'), end: h('09:55') },
-      { start: h('14:00'), end: h('14:30') },
-    ]);
-    expect(candidateSlots(free, 90)).toEqual([{ start: h('14:00'), end: h('15:30') }]);
-  });
-
-  it('checks that a slot fits inside free time', () => {
-    expect(fitsInFree({ start: h('15:00'), end: h('16:00') }, free)).toBe(true);
-    expect(fitsInFree({ start: h('09:30'), end: h('10:05') }, free)).toBe(false);
-  });
-});
-
-describe('slotOptions', () => {
-  it('offers the earliest start then aligned starts, capped per gap', () => {
-    const free = [
-      { start: h('09:25'), end: h('10:00') },
-      { start: h('14:00'), end: h('19:00') },
-    ];
+  it('only starts on the hour or half hour, capped per gap', () => {
     expect(slotOptions(free, 30).map((s) => s.start)).toEqual([
-      h('09:25'),
       h('09:30'),
       h('14:00'),
       h('14:30'),
@@ -216,9 +195,32 @@ describe('slotOptions', () => {
   });
 
   it('never proposes a slot that overflows its gap', () => {
-    const free = [{ start: h('08:10'), end: h('09:20') }];
-    const opts = slotOptions(free, 45);
-    expect(opts.map((s) => s.start)).toEqual([h('08:10'), h('08:30')]);
-    for (const o of opts) expect(fitsInFree(o, free)).toBe(true);
+    const opts = slotOptions([{ start: h('08:10'), end: h('10:20') }], 90);
+    expect(opts).toEqual([{ start: h('08:30'), end: h('10:00') }]);
+    expect(fitsInFree(opts[0]!, [{ start: h('08:10'), end: h('10:20') }])).toBe(true);
+    expect(fitsInFree({ start: h('09:30'), end: h('10:30') }, free)).toBe(false);
+  });
+});
+
+describe('bestSlot', () => {
+  const free = [
+    { start: h('08:00'), end: h('12:00') },
+    { start: h('14:00'), end: h('15:00') },
+  ];
+
+  it('prefers the gap it fills exactly over one it would break up', () => {
+    expect(bestSlot(free, slotOptions(free, 60))?.start).toBe(h('14:00'));
+  });
+
+  it('never recommends leaving a hole on both sides', () => {
+    expect(bestSlot([free[0]!], slotOptions([free[0]!], 60))?.start).toBe(h('08:00'));
+  });
+
+  it('puts a dreaded task as early as possible', () => {
+    expect(bestSlot(free, slotOptions(free, 60), true)?.start).toBe(h('08:00'));
+  });
+
+  it('has nothing to recommend without options', () => {
+    expect(bestSlot(free, [])).toBeUndefined();
   });
 });

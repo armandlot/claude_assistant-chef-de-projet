@@ -202,3 +202,52 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
   of `CalendarApp` and `ContentService`; the full flow in Chromium against a fake Apps Script
   endpoint (setup, connect, book, auto-reconnect on reload, second device by code, disconnect). Not
   yet tried against real Google Apps Script.
+
+## 018. Half-hour slots with the break inside
+
+- **Decision (PO):** Slots start on the hour or the half hour, and their length includes the break:
+  30 = 25 + 5, 60 = 50 + 10, 90 = 75 + 15. Longer tasks are a chain of 75 + 15 blocks. Default types
+  change with it: Quick win 30, Standard 60, Time-consuming 180 (two blocks).
+- **Details (Claude):** The rule lives in `src/domain/rhythm.ts`. A long task stays **one** calendar
+  event; its description lists the blocks. When no gap fits a long task, the picker offers one 90 min
+  block. Older data is converted once: lengths are rounded up to 30 min, and the old 120 min default
+  becomes 180. The export format moves to version 2; version 1 files are converted on import.
+- **Cost:** gaps are trimmed to the half-hour grid, so a 20 min gap is no longer offered.
+- **Why:** the PO wants the app to respect the "law of Illich" (past a threshold, more time yields
+  less). Before this, a full day could be booked back to back with no break.
+
+## 019. A top 3 every day
+
+- **Decision (PO):** Today opens on at most three essential tasks (Pareto). The copy-paste prompt now
+  asks the user's own AI to choose them, and the user confirms. The app can also pick from the
+  Eisenhower priorities, and a star on each task changes the choice by hand.
+- **Details (Claude):** `Task.topDate` holds the day, so the choice expires by itself. Finished
+  essentials stay visible. Once a top 3 is chosen, the other tasks are folded. The prompt now
+  includes every open task (at most 20), with already reviewed ones marked to stay unchanged.
+
+## 020. The recommended slot is the one that breaks up the day the least
+
+- **Decision (PO):** The slot picker recommends one slot first (Carlson: interrupted work takes
+  longer), and quick tasks can be booked back to back in one block, up to three at a time.
+- **Details (Claude):** `bestSlot` prefers a slot that fills its gap, then one that touches an edge.
+  Tasks the user dreads (feeling 4 or 5) are recommended as early as possible instead. It is still
+  only a recommendation: nothing is booked without a tap.
+
+## 021. A simple Pomodoro, startable from a task
+
+- **Decision (PO):** Four settings (focus, break, long break, sessions before a long break) and a
+  start button. Each task also has a start button that runs the timer for it and opens the Focus page.
+- **Details (Claude):** Pure state machine in `src/domain/pomodoro.ts`, based on end times, so it
+  survives a reload or a sleeping phone. Breaks start by themselves; focus sessions wait for a tap.
+  The screen is kept on when the browser allows it. The timer stays on its task through the breaks,
+  asks at each break whether the task is done, and stops when it is ticked there. Starting another
+  task begins a full session. The time spent is not recorded.
+- **Limit:** a web app without a server cannot ring reliably once the phone is locked or the app is
+  suspended. The page says so.
+
+## 022. Optional feeling on a task
+
+- **Decision (PO):** An optional slider in the task form, from "looking forward to it" to "dreading
+  it" (Fraisse: time feels longer on an unpleasant task).
+- **Details (Claude):** Unset by default. Used to recommend a slot, and included in the copy-paste
+  prompt. It is never written to the calendar.

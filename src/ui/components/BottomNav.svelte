@@ -2,9 +2,16 @@
   import { t } from '../../i18n/i18n.svelte';
   import { app, type Route } from '../state/app.svelte';
 
-  const items: { route: Route; key: 'nav.today' | 'nav.tasks' | 'nav.settings'; icon: string }[] = [
+  import { pomodoro } from '../state/pomodoro.svelte';
+
+  const items: { route: Route; key: `nav.${Route}`; icon: string }[] = [
     { route: 'today', key: 'nav.today', icon: 'M4 6h16M4 12h10M4 18h7' },
     { route: 'tasks', key: 'nav.tasks', icon: 'M5 7l2 2 4-4M5 15l2 2 4-4M14 7h6M14 15h6' },
+    {
+      route: 'focus',
+      key: 'nav.focus',
+      icon: 'M12 21a8 8 0 100-16 8 8 0 000 16zM12 9v4l2.5 2M9 2h6',
+    },
     {
       route: 'settings',
       key: 'nav.settings',
@@ -33,7 +40,9 @@
           stroke-linejoin="round"
         />
       </svg>
-      <span>{t(item.key)}</span>
+      <span>
+        {item.route === 'focus' && pomodoro.running ? pomodoro.clock : t(item.key)}
+      </span>
     </a>
   {/each}
 </nav>

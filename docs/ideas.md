@@ -9,7 +9,8 @@ is built, remove it from here and record the choice in [decisions.md](decisions.
 ## The goal: beat procrastination
 
 The purpose of PO Pocket is to help people beat procrastination. An audit of the app on 2026-12-23
-came to one conclusion: **it helps you plan, but nothing helps you start.**
+came to one conclusion: **it helps you plan, but nothing helps you start.** Since then, version 0.3.0
+added a top 3, breaks, a Pomodoro and a feeling slider (decisions 018 to 022).
 
 ### What the research suggests
 
@@ -27,30 +28,28 @@ publicly.
 
 ### What gets in the way today
 
-1. There is no "Start" action: a task can only be booked, edited or ticked.
+1. Starting means a full Pomodoro session: there is no smaller "just 5 minutes" first step.
 2. Booked slots are silent: the app turns off the calendar reminder on the events it creates.
-3. In the demo, the first task sits more than a full phone screen down, below the AI card and the
-   timeline.
-4. A ticked task disappears from Today, with no trace of what was achieved.
-5. A task only fits a slot as long as its full duration, so a 90-minute task often finds none.
-6. The due date defaults to today, which creates false urgency, then "Overdue" the next day.
+3. A ticked task disappears from Today unless it is in the top 3.
+4. Only tasks longer than 90 minutes can start with a shorter block.
+5. The due date defaults to today, which creates false urgency, then "Overdue" the next day.
 
 ### Batch 1: help people start
 
 | Idea                      | What it does                                                                                                                                       | Fixes | Effort |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | ------ |
-| **"Now" card**            | One single task at the top of Today, with a "Just 5 minutes" button. At the end: continue or stop, with no blame either way.                       | 1, 3  | M      |
+| **"Now" card**            | One single task at the top of Today, with a "Just 5 minutes" button. At the end: continue or stop, with no blame either way.                       | 1     | M      |
 | **First step field**      | An optional tiny first action on each task ("open the doc and write the title"). The AI review can suggest one.                                    | 1     | M      |
 | **Reminder at slot time** | Turn the calendar reminder on for booked slots, with the first step in the event. Users of the Apps Script link must copy and redeploy the script. | 2     | S      |
 
 ### Batch 2: move forward without guilt
 
-| Idea                               | What it does                                                                               | Fixes | Effort |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ | ----- | ------ |
-| **"Done today"**                   | A section on Today listing finished tasks, and tasks that were only started.               | 4     | S      |
-| **"Replan?" instead of "Overdue"** | Neutral wording, with one tap to pick a new day or slot.                                   | 6     | S      |
-| **Book part of a big task**        | Offer a 25-minute slot when the full duration does not fit.                                | 5     | S      |
-| **Optional due date**              | Stop defaulting to today; allow no due date. Changes the task model and the export format. | 6     | M      |
+| Idea                               | What it does                                                                                                                | Fixes | Effort |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----- | ------ |
+| **"Done today"**                   | A section on Today listing finished tasks, and tasks that were only started.                                                | 3     | S      |
+| **"Replan?" instead of "Overdue"** | Neutral wording, with one tap to pick a new day or slot.                                                                    | 5     | S      |
+| **Book part of a big task**        | Offer a 25-minute slot when the full duration does not fit, for every task (today: a 75-minute block, for long tasks only). | 4     | S      |
+| **Optional due date**              | Stop defaulting to today; allow no due date. Changes the task model and the export format.                                  | 5     | M      |
 
 ### Batch 3: understand what blocks
 
@@ -58,6 +57,13 @@ publicly.
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
 | **"What is blocking you?"** | After several postponements, one question: too vague, too big, unpleasant, or not useful? Each answer leads to an action: clarify, split, do 5 minutes, or drop it. Needs a postpone count. | M      |
 | **Remind the stakes**       | An optional "why it matters" line, shown when choosing what to do, so that important work is not beaten by urgent work.                                                                     | S      |
+
+### The laws of time: what is still open
+
+| Idea                         | What it does                                                                                                                            | Law       | Effort |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------ |
+| **Time limit per task**      | When the sessions planned for a task are used up, say so and ask: done, or book another block?                                          | Parkinson | S      |
+| **Planned versus real time** | Compare the time planned with the time spent, to correct how long a task feels. The timer now knows its task, but does not record time. | Fraisse   | M      |
 
 ### What to avoid
 
