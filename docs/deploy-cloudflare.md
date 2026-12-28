@@ -17,8 +17,12 @@ recommended path for static sites). No Worker code and no backend are involved.
        "directory": "./dist",
        "not_found_handling": "single-page-application",
      },
+     "previews": {},
    }
    ```
+
+   The empty `previews` block is required by `npx wrangler preview`, which Cloudflare runs for every
+   branch except the production one.
 
 3. **Add `public/_headers`** so updates to the service worker are picked up at once:
 
@@ -42,7 +46,8 @@ recommended path for static sites). No Worker code and no backend are involved.
 2. Fill in the build settings:
    - Build command: `npm ci && npm run build`
    - Deploy command: `npx wrangler deploy`
-   - Production branch: `main`
+   - Production branch: `main`. Check it: Cloudflare seems to pick the repository's default branch,
+     and if that is a working branch, every push to it goes live while `main` only gets a preview.
 3. **Variables (build):** `VITE_GOOGLE_CLIENT_ID`, only once a Google OAuth client exists.
 4. Deploy. The app is served at `https://po-pocket.<account>.workers.dev`.
 5. Optional: under **Settings → Domains & Routes**, add a custom domain.
