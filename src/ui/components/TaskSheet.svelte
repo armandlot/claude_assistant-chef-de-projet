@@ -1,7 +1,7 @@
 <script lang="ts">
   import { quadrantOf } from '../../domain/eisenhower';
   import { addDays, weekdayOf } from '../../domain/time';
-  import { formatDuration, t } from '../../i18n/i18n.svelte';
+  import { t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
   import Sheet from './Sheet.svelte';
   import AiCompare from './AiCompare.svelte';
@@ -13,6 +13,8 @@
   import type { Suggestion } from '../../ai/types';
   import { buildHandoffPrompt, HandoffParseError, parseHandoffAnswer } from '../../ai/handoff';
   import CopyPrompt from './CopyPrompt.svelte';
+  import FeelingSlider from './FeelingSlider.svelte';
+  import { formatRhythm } from '../rhythm';
   import type { Task } from '../../domain/types';
 
   let { taskId }: { taskId: string | null } = $props();
@@ -27,6 +29,7 @@
   let startDate = $state(initial?.startDate ?? '');
   let important = $state(initial?.important ?? false);
   let urgent = $state(initial?.urgent ?? false);
+  let feeling = $state(initial?.feeling);
   let showMore = $state(Boolean(initial?.description || initial?.startDate));
   let submitted = $state(false);
 
@@ -55,6 +58,7 @@
     dueDate,
     important,
     urgent,
+    feeling,
     done: false,
     createdAt: 0,
   });
@@ -159,6 +163,7 @@
       startDate: startDate || undefined,
       important,
       urgent,
+      feeling,
       scheduled: initial?.scheduled,
       reviewedAt: reviewed ? Date.now() : initial?.reviewedAt,
     });
@@ -263,7 +268,7 @@
             aria-pressed={typeId === type.id}
             onclick={() => (typeId = type.id)}
           >
-            {type.name}<small>{formatDuration(type.durationMin)}</small>
+            {type.name}<small>{formatRhythm(type.durationMin)}</small>
           </button>
         {/each}
       </div>
@@ -313,6 +318,8 @@
         <span class="quadrant q-{quadrant}">→ {t(`quadrant.${quadrant}`)}</span>
       </div>
     </div>
+
+    <FeelingSlider bind:value={feeling} />
 
     <button type="button" class="btn ghost small more" onclick={() => (showMore = !showMore)}>
       {showMore ? t('form.less') : t('form.more')}

@@ -14,6 +14,8 @@
   import TaskSheet from './components/TaskSheet.svelte';
   import Today from './pages/Today.svelte';
   import Tasks from './pages/Tasks.svelte';
+  import Focus from './pages/Focus.svelte';
+  import { pomodoro } from './state/pomodoro.svelte';
   import Settings from './pages/Settings.svelte';
   import MicConsentDialog from './components/MicConsentDialog.svelte';
   import { dictationSupported } from '../speech/dictation';
@@ -28,6 +30,7 @@
         ? consumeGoogleRedirect()
         : { kind: 'none' as const };
       await app.init(window.location);
+      await pomodoro.init();
       if (app.demo) await app.connectCalendar(new DemoCalendar(app.db));
       else if (signIn.kind === 'token')
         await app.connectCalendar(
@@ -40,8 +43,15 @@
         micIntro = true;
     })();
     const onHash = () => (app.route = routeFromHash(window.location.hash));
+    const onVisible = () => {
+      if (app.ready && document.visibilityState === 'visible') void app.refreshDay();
+    };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   });
 </script>
 
@@ -52,6 +62,8 @@
       <Today />
     {:else if app.route === 'tasks'}
       <Tasks />
+    {:else if app.route === 'focus'}
+      <Focus />
     {:else}
       <Settings />
     {/if}

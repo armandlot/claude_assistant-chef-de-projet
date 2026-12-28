@@ -1,4 +1,5 @@
-import { candidateSlots } from '../domain/scheduling';
+import { slotOptions } from '../domain/scheduling';
+import { suggestTop } from '../domain/top';
 import { formatHHMM } from '../domain/time';
 import type { Interval, Language, Task, TaskType } from '../domain/types';
 import { HANDOFF_FORMAT, HANDOFF_VERSION, type HandoffContext } from './handoff';
@@ -24,7 +25,7 @@ export function sampleHandoffAnswer(
       language,
     });
     const duration = ctx.durations[id] ?? 30;
-    const slot = candidateSlots(free, duration)[0];
+    const slot = task?.scheduled ? undefined : slotOptions(free, duration)[0];
     if (slot) {
       free = free.flatMap((f) =>
         slot.start >= f.start && slot.end <= f.end
@@ -37,8 +38,8 @@ export function sampleHandoffAnswer(
     }
     return {
       id: ref,
-      title: s.title,
-      typeId: s.typeId,
+      title: task?.reviewedAt ? task.title : s.title,
+      typeId: task?.reviewedAt ? task.typeId : s.typeId,
       important: task?.important ?? s.important,
       urgent: task?.urgent ?? s.urgent,
       ...(ctx.free.length ? { start: slot ? formatHHMM(slot.start) : null } : {}),
@@ -48,6 +49,10 @@ export function sampleHandoffAnswer(
           : 'Simulated example: agree on what "done" means before starting.',
     };
   });
+  const refOf = (id: string) => Object.keys(ctx.refs).find((r) => ctx.refs[r] === id);
+  const top = suggestTop(
+    Object.values(ctx.refs).flatMap((id) => tasks.find((t) => t.id === id) ?? []),
+  ).map(refOf);
   const summary =
     language === 'fr'
       ? 'Exemple simulé : les tâches « À faire en premier » sont placées le plus tôt possible.'
@@ -55,7 +60,7 @@ export function sampleHandoffAnswer(
   return (
     'Here is your plan.\n\n```json\n' +
     JSON.stringify(
-      { format: HANDOFF_FORMAT, version: HANDOFF_VERSION, summary, tasks: out },
+      { format: HANDOFF_FORMAT, version: HANDOFF_VERSION, summary, top, tasks: out },
       null,
       2,
     ) +

@@ -1,5 +1,7 @@
 import { personalCodeOf } from '../domain/labels';
-import { fitsInFree } from '../domain/scheduling';
+import { SLOT_STEP, workBlocks } from '../domain/rhythm';
+import { fitsInFree, usableFree } from '../domain/scheduling';
+import { MAX_TOP } from '../domain/top';
 import { formatHHMM, parseHHMM } from '../domain/time';
 import type { CalendarEvent, DateStr, Interval, Language, Task, TaskType } from '../domain/types';
 import type { Suggestion } from './types';
@@ -10,8 +12,8 @@ import type { Suggestion } from './types';
  */
 
 export const HANDOFF_FORMAT = 'po-pocket-review';
-export const HANDOFF_VERSION = 1;
-const MAX_TASKS = 12;
+export const HANDOFF_VERSION = 2;
+const MAX_TASKS = 20;
 const MAX_NOTES = 600;
 
 export interface HandoffInput {
@@ -20,6 +22,8 @@ export interface HandoffInput {
   tasks: readonly Task[];
   types: readonly TaskType[];
   defaultDurationMin: number;
+  /** Ask for the day's top 3 (whole-day review, not a single task). */
+  pickTop?: boolean;
   /** When a calendar is connected: the day's events and free slots. */
   schedule?: {
     events: readonly CalendarEvent[];
@@ -54,6 +58,13 @@ function durationOf(task: Task, types: readonly TaskType[], fallback: number): n
   return types.find((t) => t.id === task.typeId)?.durationMin ?? fallback;
 }
 
+const rhythm = (slotMin: number) =>
+  workBlocks(slotMin)
+    .map((b) => `${b.work} work + ${b.pause} break`)
+    .join(', ');
+
+const FEELINGS = ['', 'looking forward to it', 'fine', 'neutral', 'unpleasant', 'dreading it'];
+
 /** Builds the prompt. Personal slots and protected ranges are shown only as "Busy (personal)". */
 export function buildHandoffPrompt(input: HandoffInput): HandoffPrompt {
   const tasks = input.tasks.slice(0, MAX_TASKS);
@@ -67,6 +78,7 @@ export function buildHandoffPrompt(input: HandoffInput): HandoffPrompt {
   lines.push('# Role');
   lines.push(
     'You are a senior Product Owner coach who works with AI-augmented product builders. Help me turn my rough to-do items into clear, actionable tasks' +
+      (input.pickTop ? ', choose what matters most today' : '') +
       (s ? ' and fit them into my day.' : '.'),
   );
   lines.push('');
@@ -92,13 +104,15 @@ export function buildHandoffPrompt(input: HandoffInput): HandoffPrompt {
     for (const b of busy) lines.push(`- ${formatHHMM(b.start)}–${formatHHMM(b.end)} ${b.label}`);
     lines.push('');
     lines.push('## Free slots (the only times tasks can go)');
-    if (s.free.length === 0) lines.push('- (none left today)');
-    for (const f of s.free)
+    const usable = usableFree(s.free);
+    if (usable.length === 0) lines.push('- (none left today)');
+    for (const f of usable)
       lines.push(`- ${formatHHMM(f.start)}–${formatHHMM(f.end)} (${f.end - f.start} min)`);
   }
   lines.push('');
-  lines.push('## Task types (id: name, slot duration)');
-  for (const t of input.types) lines.push(`- ${t.id}: ${t.name}, ${t.durationMin} min`);
+  lines.push('## Task types (id: name, slot length, break included)');
+  for (const t of input.types)
+    lines.push(`- ${t.id}: ${t.name}, ${t.durationMin} min (${rhythm(t.durationMin)})`);
   lines.push('');
   lines.push('## Tasks to review');
   tasks.forEach((task, i) => {
@@ -107,7 +121,14 @@ export function buildHandoffPrompt(input: HandoffInput): HandoffPrompt {
     durations[task.id] = durationOf(task, input.types, input.defaultDurationMin);
     fallbackTitles[task.id] = task.title;
     lines.push(
-      `${ref}. "${task.title}" | type: ${task.typeId} (${durations[task.id]} min) | due: ${task.dueDate} | important: ${yesNo(task.important)} | urgent: ${yesNo(task.urgent)}`,
+      `${ref}. "${task.title}" | type: ${task.typeId} (${durations[task.id]} min) | due: ${task.dueDate} | important: ${yesNo(task.important)} | urgent: ${yesNo(task.urgent)}` +
+        (task.feeling
+          ? ` | how I feel about it: ${task.feeling}/5 (${FEELINGS[task.feeling]})`
+          : '') +
+        (task.scheduled?.date === input.day
+          ? ` | already booked at ${formatHHMM(task.scheduled.start)}`
+          : '') +
+        (task.reviewedAt ? ' | already reviewed' : ''),
     );
     if (task.description?.trim())
       lines.push(`    Notes: ${task.description.trim().replace(/\s+/g, ' ').slice(0, MAX_NOTES)}`);
@@ -123,13 +144,31 @@ export function buildHandoffPrompt(input: HandoffInput): HandoffPrompt {
   );
   if (s) {
     lines.push(
-      '4. start: a start time "HH:MM" so the whole task (its type duration) fits inside one free slot. Put "Do first" tasks (important and urgent) earliest, never overlap two tasks, use null if nothing fits.',
+      `4. start: a start time "HH:MM", on the hour or half hour only, so the whole slot (the length shown on the task's line, break included) fits inside one free slot. Never overlap two tasks. Use null if nothing fits or the task is already booked.`,
+    );
+    lines.push('   When you choose the times:');
+    lines.push('   - Put "Do first" tasks and my top 3 earliest.');
+    lines.push(
+      '   - Avoid breaking up my day: fill a gap completely when you can, and put 30 min tasks back to back.',
+    );
+    lines.push(
+      '   - Put tasks I feel bad about (4 or 5) early, followed by one I like better when possible.',
     );
   }
   lines.push(
     `${s ? 5 : 4}. notes (optional, short): what "done" looks like, the next concrete step, who to involve, or a risk. Leave it out if you have nothing useful.`,
   );
-  lines.push('Finally, an optional one- or two-sentence summary of how to approach the day.');
+  if (tasks.some((t) => t.reviewedAt))
+    lines.push(
+      'For tasks marked "already reviewed", return title, typeId, important and urgent unchanged.',
+    );
+  if (input.pickTop) {
+    lines.push('');
+    lines.push('# My top 3 for today');
+    lines.push(
+      `Then pick the ids of at most ${MAX_TOP} tasks for "top": the few that will bring most of the value today (80/20). Judge by outcome, not by urgency alone, and make sure they realistically fit in the day. Explain the choice in the summary, in one or two sentences.`,
+    );
+  } else lines.push('Finally, an optional one- or two-sentence summary.');
   lines.push('');
   lines.push('# Answer format');
   lines.push(
@@ -142,6 +181,7 @@ export function buildHandoffPrompt(input: HandoffInput): HandoffPrompt {
         format: HANDOFF_FORMAT,
         version: HANDOFF_VERSION,
         summary: '…',
+        ...(input.pickTop ? { top: ['T1'] } : {}),
         tasks: [
           {
             id: 'T1',
@@ -186,6 +226,8 @@ export interface HandoffItem {
 
 export interface HandoffResult {
   summary?: string;
+  /** Task ids proposed as the day's top 3; empty when none was given. */
+  top: string[];
   items: HandoffItem[];
   /** Ids in the answer that match no task in the prompt. */
   unknownIds: string[];
@@ -208,7 +250,7 @@ function extractJson(text: string): unknown {
 
 /** Parses and validates the LLM's answer against the prompt's context. Nothing is applied here. */
 export function parseHandoffAnswer(text: string, ctx: HandoffContext): HandoffResult {
-  const data = extractJson(text) as { summary?: unknown; tasks?: unknown };
+  const data = extractJson(text) as { summary?: unknown; top?: unknown; tasks?: unknown };
   if (typeof data !== 'object' || data === null || !Array.isArray(data.tasks))
     throw new HandoffParseError('no-tasks');
 
@@ -242,7 +284,7 @@ export function parseHandoffAnswer(text: string, ctx: HandoffContext): HandoffRe
         const start = parseHHMM(raw.start);
         const slot = { start, end: start + (ctx.durations[taskId] ?? 30) };
         const overlaps = booked.some((b) => slot.start < b.end && b.start < slot.end);
-        if (fitsInFree(slot, ctx.free) && !overlaps) {
+        if (start % SLOT_STEP === 0 && fitsInFree(slot, ctx.free) && !overlaps) {
           item.slot = slot;
           booked.push(slot);
         } else item.slotRejected = true;
@@ -257,5 +299,8 @@ export function parseHandoffAnswer(text: string, ctx: HandoffContext): HandoffRe
     typeof data.summary === 'string' && data.summary.trim() && data.summary.trim() !== '…'
       ? data.summary.trim().slice(0, 1000)
       : undefined;
-  return { summary, items, unknownIds };
+  const top = (Array.isArray(data.top) ? data.top : [])
+    .map((r) => (typeof r === 'string' ? ctx.refs[r.trim().toUpperCase()] : undefined))
+    .filter((id): id is string => id !== undefined);
+  return { summary, top: [...new Set(top)].slice(0, MAX_TOP), items, unknownIds };
 }

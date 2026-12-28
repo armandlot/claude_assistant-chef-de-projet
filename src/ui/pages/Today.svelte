@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { computeFreeSlots } from '../../domain/scheduling';
+  import { computeFreeSlots, usableFree } from '../../domain/scheduling';
   import { sortedTasksForDay } from '../../domain/sorting';
+  import { MAX_TOP, suggestTop, topTasks } from '../../domain/top';
+  import { SLOT_STEP } from '../../domain/rhythm';
   import type { Interval, Task } from '../../domain/types';
   import { createGoogleCalendar, googleCalendarAvailable } from '../../calendar/google';
   import { DemoCalendar } from '../../calendar/demo';
@@ -25,16 +27,18 @@
 
   const free = $derived<Interval[]>(
     app.calendarConnected
-      ? computeFreeSlots({
-          events: app.events,
-          protectedRanges: app.settings.protectedRanges,
-          day: app.today,
-          bufferAfterMeetingMin: app.settings.bufferAfterMeetingMin,
-          workStart: app.settings.workStart,
-          workEnd: app.settings.workEnd,
-          notBefore: app.demo ? undefined : nowMinutes(),
-          minDurationMin: 15,
-        })
+      ? usableFree(
+          computeFreeSlots({
+            events: app.events,
+            protectedRanges: app.settings.protectedRanges,
+            day: app.today,
+            bufferAfterMeetingMin: app.settings.bufferAfterMeetingMin,
+            workStart: app.settings.workStart,
+            workEnd: app.settings.workEnd,
+            notBefore: app.demo ? undefined : nowMinutes(),
+            minDurationMin: SLOT_STEP,
+          }),
+        )
       : [],
   );
   const freeMinutes = $derived(free.reduce((s, f) => s + f.end - f.start, 0));
@@ -50,10 +54,23 @@
     );
   });
 
-  // Tasks no AI has reviewed yet: they go into the copy-paste prompt.
-  const unreviewed = $derived(
-    tasks.filter((x) => !x.reviewedAt && x.scheduled?.date !== app.today),
+  const top = $derived(topTasks(app.tasks, app.today));
+  const topDone = $derived(top.filter((x) => x.done).length);
+  const others = $derived(tasks.filter((x) => x.topDate !== app.today));
+
+  // Everything open goes into the prompt, so the AI can choose the top 3; new tasks come first.
+  const unreviewed = $derived(tasks.filter((x) => !x.reviewedAt));
+  const forPrompt = $derived([...unreviewed, ...tasks.filter((x) => x.reviewedAt)]);
+
+  // Quick tasks not booked yet, to do back to back in one block instead of scattered in the day.
+  const longestGap = $derived(Math.max(0, ...free.map((f) => f.end - f.start)));
+  const small = $derived(
+    tasks
+      .filter((x) => app.durationOf(x) === SLOT_STEP && x.scheduled?.date !== app.today)
+      .slice(0, Math.min(3, longestGap / SLOT_STEP)),
   );
+  let grouping = $state<Task[]>([]);
+
   let handoffOpen = $state(false);
 
   let bookingTask = $state<Task | null>(null);
@@ -88,6 +105,15 @@
     if (task) await app.book(task.id, slot);
   }
 
+  async function pickGroupSlot(slot: Interval) {
+    const group = grouping;
+    grouping = [];
+    for (const [i, task] of group.entries()) {
+      const start = slot.start + i * SLOT_STEP;
+      await app.book(task.id, { start, end: start + SLOT_STEP });
+    }
+  }
+
   async function pickPersonalSlot(slot: Interval) {
     personalPicking = false;
     personalOpen = false;
@@ -120,13 +146,36 @@
   <p class="error-banner" role="alert">{t('today.error', { message: app.error })}</p>
 {/if}
 
-{#if unreviewed.length}
+{#snippet row(task: Task)}
+  <TaskRow
+    {task}
+    star
+    starFull={top.length >= MAX_TOP}
+    onbook={app.calendarConnected ? (x) => (bookingTask = x) : undefined}
+  />
+{/snippet}
+
+{#if top.length}
+  <section class="section">
+    <div class="section-head">
+      <h2>★ {t('top.title')}</h2>
+      <span class="faint">{t('top.progress', { done: topDone, n: top.length })}</span>
+    </div>
+    <ul class="list">
+      {#each top as task (task.id)}{@render row(task)}{/each}
+    </ul>
+    {#if topDone === top.length}<p class="win">🎉 {t('top.allDone')}</p>{/if}
+  </section>
+{:else if tasks.length}
   <section class="handoff card">
-    <h2>✨ {t('handoff.cta.title')}</h2>
-    <p class="muted">{t('handoff.cta.body', { n: unreviewed.length })}</p>
-    <button class="btn accent" onclick={() => (handoffOpen = true)}>
-      {t('handoff.cta.button')}
-    </button>
+    <h2>★ {t('top.title')}</h2>
+    <p class="muted">{t('top.empty')}</p>
+    <div class="actions">
+      <button class="btn accent" onclick={() => (handoffOpen = true)}>
+        ✨ {t('handoff.cta.button')}
+      </button>
+      <button class="btn" onclick={() => app.setTop(suggestTop(tasks))}>{t('top.pick')}</button>
+    </div>
   </section>
 {/if}
 
@@ -140,18 +189,37 @@
   </section>
 {/if}
 
-<section class="section">
-  <div class="section-head"><h2>{t('today.listTitle')}</h2></div>
-  {#if tasks.length === 0}
-    <p class="muted empty">{t('today.empty')}</p>
-  {:else}
+{#if tasks.length === 0 && top.length === 0}
+  <p class="muted empty">{t('today.empty')}</p>
+{:else if others.length}
+  <!-- Once the essentials are chosen, the rest stays one tap away instead of adding pressure. -->
+  <details class="section" open={top.length === 0}>
+    <summary>
+      <h2>{t(top.length ? 'today.others' : 'today.listTitle')}</h2>
+      <span class="faint">{others.length}</span>
+    </summary>
     <ul class="list">
-      {#each tasks as task (task.id)}
-        <TaskRow {task} onbook={app.calendarConnected ? (x) => (bookingTask = x) : undefined} />
-      {/each}
+      {#each others as task (task.id)}{@render row(task)}{/each}
     </ul>
-  {/if}
-</section>
+  </details>
+{/if}
+
+{#if (app.calendarConnected && small.length > 1) || (top.length && tasks.length)}
+  <div class="actions section">
+    {#if app.calendarConnected && small.length > 1}
+      <button class="btn small" onclick={() => (grouping = small)}>
+        {t('today.group', { n: small.length })}
+      </button>
+    {/if}
+    {#if top.length && tasks.length}
+      <button class="btn small" onclick={() => (handoffOpen = true)}>
+        ✨ {unreviewed.length
+          ? t('handoff.again', { n: unreviewed.length })
+          : t('handoff.cta.button')}
+      </button>
+    {/if}
+  </div>
+{/if}
 
 <footer class="sync">
   {#if app.calendarConnected && app.calendar}
@@ -196,7 +264,7 @@
 {#if linkOpen}<CalendarLinkSheet onclose={() => (linkOpen = false)} />{/if}
 
 {#if handoffOpen}
-  <HandoffSheet tasks={unreviewed} {free} onclose={() => (handoffOpen = false)} />
+  <HandoffSheet tasks={forPrompt} {free} onclose={() => (handoffOpen = false)} />
 {/if}
 
 {#if bookingTask}
@@ -204,8 +272,21 @@
     title={t('today.pickSlot', { title: bookingTask.title, n: app.durationOf(bookingTask) })}
     {free}
     duration={app.durationOf(bookingTask)}
+    dreaded={(bookingTask.feeling ?? 0) >= 4}
+    splittable
     onpick={pickTaskSlot}
     onclose={() => (bookingTask = null)}
+  />
+{/if}
+
+{#if grouping.length}
+  <SlotPicker
+    title={t('today.groupTitle', { n: grouping.length })}
+    hint={grouping.map((x) => x.title).join(' · ')}
+    {free}
+    duration={grouping.length * SLOT_STEP}
+    onpick={pickGroupSlot}
+    onclose={() => (grouping = [])}
   />
 {/if}
 
@@ -297,6 +378,40 @@
     margin-bottom: 1.5rem;
     border: 1.5px solid #d9cdf3;
     background: linear-gradient(135deg, #fff, #f6f3fe);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary h2::after {
+    content: ' ▾';
+    color: var(--ink-3);
+  }
+
+  details:not([open]) summary h2::after {
+    content: ' ▸';
+  }
+
+  .win {
+    margin: 0.75rem 0 0;
+    font-weight: 600;
+    text-align: center;
   }
 
   .handoff p {

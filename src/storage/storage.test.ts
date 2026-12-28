@@ -49,12 +49,24 @@ describe('repo', () => {
     expect(await listTaskTypes(db)).toEqual(DEFAULT_TASK_TYPES);
     const custom = [
       { id: 'x', name: 'Workshop', durationMin: 180 },
-      { id: 'quick-win', name: 'Quick win', durationMin: 10 },
+      { id: 'quick-win', name: 'Quick win', durationMin: 30 },
     ];
     await saveTaskTypes(db, custom);
     expect(await listTaskTypes(db)).toEqual(custom);
     await saveTaskTypes(db, []);
     expect(await listTaskTypes(db)).toEqual([]);
+  });
+
+  it('converts older task types to half-hour slots once', async () => {
+    await saveTaskTypes(db, [
+      { id: 'quick-win', name: 'Quick win', durationMin: 15 },
+      { id: 'standard', name: 'Standard task', durationMin: 45 },
+      { id: 'time-consuming', name: 'Time-consuming', durationMin: 120 },
+    ]);
+    expect((await listTaskTypes(db)).map((t) => t.durationMin)).toEqual([30, 60, 180]);
+    // A later choice of 120 min is the user's own and stays.
+    await saveTaskTypes(db, [{ id: 'time-consuming', name: 'T', durationMin: 120 }]);
+    expect((await listTaskTypes(db))[0]?.durationMin).toBe(120);
   });
 
   it('merges stored settings over defaults', async () => {
@@ -112,6 +124,15 @@ describe('export / import', () => {
     await importData(db, file);
     expect((await loadSettings(db)).ai?.apiKey).toBe('local-key');
     expect((await loadSettings(db)).calendarLink).toEqual({ key: 'k', url: 'u' });
+  });
+
+  it('converts a version 1 file on import and keeps version 2 as is', async () => {
+    const file = await exportData(db);
+    const types = [{ id: 'time-consuming', name: 'T', durationMin: 120 }];
+    await importData(db, { ...file, version: 1, taskTypes: types });
+    expect((await listTaskTypes(db))[0]?.durationMin).toBe(180);
+    await importData(db, { ...file, taskTypes: types });
+    expect((await listTaskTypes(db))[0]?.durationMin).toBe(120);
   });
 
   it('rejects invalid files with a reason', () => {

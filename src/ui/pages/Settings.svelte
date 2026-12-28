@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { slotLength } from '../../domain/rhythm';
+  import { formatRhythm } from '../rhythm';
   import { DEFAULT_TASK_TYPES } from '../../domain/defaults';
   import type { Language, Weekday } from '../../domain/types';
   import { TASK_CONNECTORS } from '../../connectors/tasks/registry';
@@ -171,11 +173,14 @@
       <input
         class="input"
         type="number"
-        min="5"
+        min="30"
         max="480"
-        step="5"
+        step="30"
         bind:value={app.settings.defaultDurationMin}
-        onchange={save}
+        onchange={() => {
+          app.settings.defaultDurationMin = slotLength(app.settings.defaultDurationMin);
+          void save();
+        }}
       /> min
     </span>
   </label>
@@ -285,9 +290,9 @@
         <input
           class="input"
           type="number"
-          min="5"
+          min="30"
           max="480"
-          step="5"
+          step="30"
           aria-label="min"
           bind:value={type.durationMin}
           onchange={saveTypes}
@@ -305,6 +310,7 @@
         ✕
       </button>
     </div>
+    <p class="faint">{formatRhythm(type.durationMin)}</p>
   {/each}
   <div class="line">
     <button class="btn small" onclick={addType}>+ {t('settings.addType')}</button>

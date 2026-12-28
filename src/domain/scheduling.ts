@@ -1,4 +1,5 @@
 import type { CalendarEvent, DateStr, Interval, Minutes, ProtectedRange } from './types';
+import { ceilToStep, floorToStep, SLOT_STEP } from './rhythm';
 import { weekdayOf } from './time';
 
 export interface FreeSlotInput {
@@ -79,41 +80,52 @@ export function computeFreeSlots(input: FreeSlotInput): Interval[] {
   return subtractIntervals(window, busy).filter((i) => i.end - i.start >= min);
 }
 
-/**
- * Candidate slots of exactly `durationMin` for a task: one per free gap that is long enough,
- * placed at the start of the gap. The user picks; nothing is placed automatically.
- */
-export function candidateSlots(free: readonly Interval[], durationMin: number): Interval[] {
-  return free
-    .filter((f) => f.end - f.start >= durationMin)
-    .map((f) => ({ start: f.start, end: f.start + durationMin }));
-}
-
 /** True if `slot` fits entirely inside one of the free intervals. */
 export function fitsInFree(slot: Interval, free: readonly Interval[]): boolean {
   return free.some((f) => slot.start >= f.start && slot.end <= f.end);
 }
 
+/** Free time that slots can really use: gaps trimmed to the half-hour grid, too short ones dropped. */
+export function usableFree(free: readonly Interval[]): Interval[] {
+  return free
+    .map((f) => ({ start: ceilToStep(f.start), end: floorToStep(f.end) }))
+    .filter((f) => f.end - f.start >= SLOT_STEP);
+}
+
 /**
- * Start options for a task of `durationMin` inside free time: in each gap, the earliest start, then
- * starts aligned to `stepMin` (e.g. :00 and :30), at most `maxPerGap` per gap. The user picks one.
+ * Start options for a slot of `durationMin`: the first half-hour starts of each gap, capped per gap.
+ * The user picks; nothing is placed automatically.
  */
 export function slotOptions(
   free: readonly Interval[],
   durationMin: number,
-  stepMin = 30,
   maxPerGap = 3,
 ): Interval[] {
-  const out: Interval[] = [];
-  for (const gap of free) {
-    if (gap.end - gap.start < durationMin) continue;
-    const starts = [gap.start];
-    let next = Math.ceil((gap.start + 1) / stepMin) * stepMin;
-    while (starts.length < maxPerGap && next + durationMin <= gap.end) {
-      starts.push(next);
-      next += stepMin;
-    }
-    for (const s of starts) out.push({ start: s, end: s + durationMin });
-  }
-  return out;
+  return usableFree(free).flatMap((gap) => {
+    const out: Interval[] = [];
+    for (let s = gap.start; s + durationMin <= gap.end && out.length < maxPerGap; s += SLOT_STEP)
+      out.push({ start: s, end: s + durationMin });
+    return out;
+  });
+}
+
+/**
+ * The option to recommend. Law of Carlson: broken-up work takes longer, so prefer the slot that
+ * leaves the fewest leftover pieces, then the tightest gap. Law of Fraisse: a dreaded task feels
+ * longer the more it waits, so it simply goes as early as possible.
+ */
+export function bestSlot(
+  free: readonly Interval[],
+  options: readonly Interval[],
+  dreaded = false,
+): Interval | undefined {
+  const gaps = usableFree(free);
+  const cost = (o: Interval) => {
+    const gap = gaps.find((g) => o.start >= g.start && o.end <= g.end);
+    if (!gap) return Infinity;
+    const before = o.start - gap.start;
+    const after = gap.end - o.end;
+    return ((before > 0 ? 1 : 0) + (after > 0 ? 1 : 0)) * 10_000 + before + after;
+  };
+  return [...options].sort((a, b) => (dreaded ? 0 : cost(a) - cost(b)) || a.start - b.start)[0];
 }

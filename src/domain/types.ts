@@ -1,3 +1,5 @@
+import type { PomodoroConfig } from './pomodoro';
+
 /** A calendar day in local time, formatted `YYYY-MM-DD`. */
 export type DateStr = string;
 /** Minutes since local midnight (0 to 1440). */
@@ -12,7 +14,10 @@ export interface Interval {
 export interface TaskType {
   id: string;
   name: string;
-  /** Default slot length for tasks of this type, so the user never types a duration. */
+  /**
+   * Slot length for tasks of this type, break included, in multiples of 30 (see `rhythm.ts`), so
+   * the user never types a duration.
+   */
   durationMin: number;
 }
 
@@ -39,7 +44,14 @@ export interface Task {
   scheduled?: ScheduledSlot;
   /** When an AI (own key or copy-paste) last reviewed this task; unreviewed tasks go in the next prompt. */
   reviewedAt?: number;
+  /** Set to a day when the task is one of that day's top 3. */
+  topDate?: DateStr;
+  /** Optional, how the user feels about the task. Stays out of the calendar. */
+  feeling?: Feeling;
 }
+
+/** 1 = looking forward to it ... 5 = dreading it. */
+export type Feeling = 1 | 2 | 3 | 4 | 5;
 
 /** 0 = Sunday ... 6 = Saturday, like `Date.prototype.getDay()`. */
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -92,6 +104,7 @@ export interface Settings {
   taskConnector: string;
   mic: MicState;
   micIntroSeen: boolean;
+  pomodoro: PomodoroConfig;
   ai?: AiSettings;
   /**
    * The user's own Google Calendar link (an Apps Script in their account). The key is made on this
