@@ -2,11 +2,13 @@ import {
   advance,
   cleanConfig,
   DEFAULT_POMODORO,
+  finishTask,
   initialPomodoro,
   pause,
   remaining,
   skipBreak,
   start,
+  startTask,
   type PomodoroConfig,
   type PomodoroState,
 } from '../../domain/pomodoro';
@@ -22,6 +24,8 @@ class Pomodoro {
 
   readonly running = $derived(this.state.endsAt !== null);
   readonly remainingMs = $derived(remaining(this.state, this.now));
+  /** The open task being worked on; ignored once deleted or finished elsewhere. */
+  readonly task = $derived(app.tasks.find((x) => x.id === this.state.taskId && !x.done));
   /** Time left as `mm:ss`. */
   readonly clock = $derived.by(() => {
     const s = Math.ceil(this.remainingMs / 1000);
@@ -47,14 +51,21 @@ class Pomodoro {
   }
 
   start(): void {
-    // Browsers only allow sound after a tap, so the audio is prepared here.
-    try {
-      this.#audio ??= new AudioContext();
-      void this.#audio.resume();
-    } catch {
-      // No sound on this browser: the timer still works.
-    }
+    this.#prepareSound();
     this.#set(start(this.state, Date.now()));
+  }
+
+  /** "Start" on a task: runs the timer for it and opens the Focus page. */
+  startTask(taskId: string): void {
+    this.#prepareSound();
+    this.#set(startTask(this.state, this.config, taskId, Date.now()));
+    window.location.hash = '#/focus';
+  }
+
+  async finishTask(): Promise<void> {
+    const task = this.task;
+    this.#set(finishTask(this.state, this.config));
+    if (task) await app.setDone(task.id, true);
   }
 
   pause(): void {
@@ -77,7 +88,7 @@ class Pomodoro {
       !this.running &&
       this.state.remainingMs === before.focusMin * 60_000;
     await app.updateSettings({ pomodoro: cleanConfig(config) });
-    if (untouched) this.#set({ ...initialPomodoro(this.config), completed: this.state.completed });
+    if (untouched) this.#set({ ...this.state, remainingMs: this.config.focusMin * 60_000 });
   }
 
   tick(silent = false): void {
@@ -87,6 +98,16 @@ class Pomodoro {
       if (!silent) this.#alert();
       this.#set(next);
     } else this.#sync();
+  }
+
+  /** Browsers only allow sound after a tap, so the audio is prepared then. */
+  #prepareSound(): void {
+    try {
+      this.#audio ??= new AudioContext();
+      void this.#audio.resume();
+    } catch {
+      // No sound on this browser: the timer still works.
+    }
   }
 
   #set(state: PomodoroState): void {

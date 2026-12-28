@@ -233,13 +233,15 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
   Tasks the user dreads (feeling 4 or 5) are recommended as early as possible instead. It is still
   only a recommendation: nothing is booked without a tap.
 
-## 021. A simple Pomodoro, not tied to tasks
+## 021. A simple Pomodoro, startable from a task
 
 - **Decision (PO):** Four settings (focus, break, long break, sessions before a long break) and a
-  start button.
+  start button. Each task also has a start button that runs the timer for it and opens the Focus page.
 - **Details (Claude):** Pure state machine in `src/domain/pomodoro.ts`, based on end times, so it
   survives a reload or a sleeping phone. Breaks start by themselves; focus sessions wait for a tap.
-  The screen is kept on when the browser allows it.
+  The screen is kept on when the browser allows it. The timer stays on its task through the breaks,
+  asks at each break whether the task is done, and stops when it is ticked there. Starting another
+  task begins a full session. The time spent is not recorded.
 - **Limit:** a web app without a server cannot ring reliably once the phone is locked or the app is
   suspended. The page says so.
 

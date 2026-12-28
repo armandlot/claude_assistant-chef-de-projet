@@ -28,7 +28,7 @@ publicly.
 
 ### What gets in the way today
 
-1. There is no "Start" action: a task can only be booked, edited or ticked.
+1. Starting means a full Pomodoro session: there is no smaller "just 5 minutes" first step.
 2. Booked slots are silent: the app turns off the calendar reminder on the events it creates.
 3. A ticked task disappears from Today unless it is in the top 3.
 4. Only tasks longer than 90 minutes can start with a shorter block.
@@ -60,10 +60,10 @@ publicly.
 
 ### The laws of time: what is still open
 
-| Idea                         | What it does                                                                                                          | Law       | Effort |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------- | ------ |
-| **Pomodoro on a task**       | Start the timer from a task, with its own time limit and a clear end: done, or book another block.                    | Parkinson | M      |
-| **Planned versus real time** | Compare the time planned with the time spent, to correct how long a task feels. Needs the timer to be tied to a task. | Fraisse   | M      |
+| Idea                         | What it does                                                                                                                            | Law       | Effort |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------ |
+| **Time limit per task**      | When the sessions planned for a task are used up, say so and ask: done, or book another block?                                          | Parkinson | S      |
+| **Planned versus real time** | Compare the time planned with the time spent, to correct how long a task feels. The timer now knows its task, but does not record time. | Fraisse   | M      |
 
 ### What to avoid
 

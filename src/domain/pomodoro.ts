@@ -18,6 +18,8 @@ export interface PomodoroState {
   remainingMs: number;
   /** Focus sessions finished since the last long break. */
   completed: number;
+  /** The task being worked on, when the timer was started from one. */
+  taskId?: string;
 }
 
 export const DEFAULT_POMODORO: PomodoroConfig = {
@@ -64,11 +66,34 @@ export function pause(s: PomodoroState, now: number): PomodoroState {
 
 /** Ready for the next focus session, waiting for the user to start it. */
 function nextFocus(s: PomodoroState, c: PomodoroConfig): PomodoroState {
-  return { ...initialPomodoro(c), completed: s.phase === 'long' ? 0 : s.completed };
+  return {
+    ...initialPomodoro(c),
+    completed: s.phase === 'long' ? 0 : s.completed,
+    taskId: s.taskId,
+  };
 }
 
 export function skipBreak(s: PomodoroState, c: PomodoroConfig): PomodoroState {
   return s.phase === 'focus' ? s : nextFocus(s, c);
+}
+
+/**
+ * Starts working on a task. The same task resumes its focus session; another task, or a break cut
+ * short, begins a full session. The count towards the long break is kept.
+ */
+export function startTask(
+  s: PomodoroState,
+  c: PomodoroConfig,
+  taskId: string,
+  now: number,
+): PomodoroState {
+  const base = s.phase === 'focus' && s.taskId === taskId ? s : nextFocus(s, c);
+  return start({ ...base, taskId }, now);
+}
+
+/** The task is finished: a focus session ends there, a break goes on. */
+export function finishTask(s: PomodoroState, c: PomodoroConfig): PomodoroState {
+  return { ...(s.phase === 'focus' ? nextFocus(s, c) : s), taskId: undefined };
 }
 
 /**
@@ -82,7 +107,7 @@ export function advance(s: PomodoroState, c: PomodoroConfig, now: number): Pomod
       const completed = state.completed + 1;
       const phase = completed >= c.sessionsBeforeLong ? 'long' : 'short';
       const ms = phaseMs(phase, c);
-      state = { phase, completed, remainingMs: ms, endsAt: state.endsAt + ms };
+      state = { ...state, phase, completed, remainingMs: ms, endsAt: state.endsAt + ms };
     } else state = nextFocus(state, c);
   }
   return state;

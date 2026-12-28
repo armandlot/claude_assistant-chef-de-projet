@@ -3,11 +3,13 @@ import {
   advance,
   cleanConfig,
   DEFAULT_POMODORO,
+  finishTask,
   initialPomodoro,
   pause,
   remaining,
   skipBreak,
   start,
+  startTask,
 } from './pomodoro';
 
 const MIN = 60_000;
@@ -39,6 +41,39 @@ describe('pomodoro', () => {
   it('catches up after the phone slept through both phases', () => {
     const s = advance(start(initialPomodoro(c), 0), c, 500 * MIN);
     expect(s).toMatchObject({ phase: 'focus', completed: 1, endsAt: null });
+  });
+
+  it('stays on the task through breaks and resumes it', () => {
+    let s = startTask(initialPomodoro(c), c, 'a', 0);
+    s = pause(s, 10 * MIN);
+    s = startTask(s, c, 'a', 20 * MIN);
+    expect(s.endsAt).toBe(35 * MIN);
+    s = advance(s, c, 40 * MIN);
+    expect(s).toMatchObject({ phase: 'focus', completed: 1, endsAt: null, taskId: 'a' });
+  });
+
+  it('gives another task a full session and keeps the session count', () => {
+    const s = startTask({ ...initialPomodoro(c), completed: 1, taskId: 'a' }, c, 'a', 0);
+    expect(startTask(s, c, 'b', 10 * MIN)).toMatchObject({
+      taskId: 'b',
+      completed: 1,
+      endsAt: 35 * MIN,
+    });
+  });
+
+  it('starting a task during a break begins a focus session', () => {
+    const s = advance(startTask(initialPomodoro(c), c, 'a', 0), c, 25 * MIN);
+    expect(startTask(s, c, 'a', 26 * MIN)).toMatchObject({ phase: 'focus', endsAt: 51 * MIN });
+  });
+
+  it('finishing the task stops a focus session but not a break', () => {
+    const s = startTask(initialPomodoro(c), c, 'a', 0);
+    expect(finishTask(s, c)).toMatchObject({ phase: 'focus', endsAt: null, taskId: undefined });
+    expect(finishTask(advance(s, c, 25 * MIN), c)).toMatchObject({
+      phase: 'short',
+      endsAt: 30 * MIN,
+      taskId: undefined,
+    });
   });
 
   it('bounds user input and falls back when a field is empty', () => {

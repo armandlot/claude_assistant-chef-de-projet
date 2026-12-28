@@ -26,10 +26,14 @@
 
 <section class={['card', 'timer', phase]}>
   <p class="phase" role="status">{t(`pomodoro.phase.${phase}`)}</p>
+  {#if pomodoro.task}<p class="task">{pomodoro.task.title}</p>{/if}
   <p class="clock" role="timer">{pomodoro.clock}</p>
   <p class="dots" role="img" aria-label={t('pomodoro.progress', { done, total })}>
     {#each { length: total }, i (i)}<span class={{ full: i < done }}></span>{/each}
   </p>
+  {#if pomodoro.task && phase !== 'focus'}
+    <p class="muted">{t('pomodoro.askDone')}</p>
+  {/if}
   <div class="line">
     {#if pomodoro.running}
       <button class="btn big" onclick={() => pomodoro.pause()}>{t('pomodoro.pause')}</button>
@@ -43,6 +47,9 @@
     {/if}
     <button class="btn ghost" onclick={() => pomodoro.reset()}>{t('pomodoro.reset')}</button>
   </div>
+  {#if pomodoro.task}
+    <button class="btn" onclick={() => pomodoro.finishTask()}>✓ {t('pomodoro.taskDone')}</button>
+  {/if}
 </section>
 
 <section class="card conf">
@@ -88,6 +95,12 @@
   .phase {
     font-weight: 600;
     color: var(--ink-2);
+  }
+
+  .task {
+    font-size: 1.15rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
   }
 
   .clock {
