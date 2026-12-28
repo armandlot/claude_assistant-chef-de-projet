@@ -4,6 +4,10 @@
   import { DEFAULT_TASK_TYPES } from '../../domain/defaults';
   import type { Language, Weekday } from '../../domain/types';
   import { TASK_CONNECTORS } from '../../connectors/tasks/registry';
+  import type { ConnectorInfo } from '../../connectors/tasks/connector';
+  import { taskSync } from '../state/taskSync.svelte';
+  import GoogleTasksSheet from '../components/GoogleTasksSheet.svelte';
+  import SyncStatus from '../components/SyncStatus.svelte';
   import { createGoogleCalendar, googleCalendarAvailable } from '../../calendar/google';
   import { exportData, importData, ImportError, parseExport } from '../../storage/exchange';
   import { newId } from '../../storage/repo';
@@ -111,6 +115,9 @@
   }
 
   let linkOpen = $state(false);
+  let tasksOpen = $state(false);
+  const available = (c: ConnectorInfo) =>
+    c.status === 'available' && (c.id === 'internal' || !app.demo);
   let update = $state<UpdateCheck | null>(null);
   let checking = $state(false);
 
@@ -399,23 +406,37 @@
 <section class="card sec">
   <h2>{t('settings.connectors')}</h2>
   <p class="faint">{t('settings.connectorsHint')}</p>
-  <div class="connectors" role="radiogroup" aria-label={t('settings.connectors')}>
-    {#each TASK_CONNECTORS as c (c.id)}
-      <label class={['connector', { soon: c.status !== 'available' }]}>
-        <input
-          type="radio"
-          name="connector"
-          value={c.id}
-          checked={s.taskConnector === c.id}
-          disabled={c.status !== 'available'}
-          onchange={() => app.updateSettings({ taskConnector: c.id })}
-        />
-        <span>{c.id === 'internal' ? t('settings.connector.internal') : c.name}</span>
-        {#if c.status !== 'available'}<em class="soon-tag">{t('common.comingSoon')}</em>{/if}
-      </label>
-    {/each}
-  </div>
+  <!-- Redrawn when the setup sheet closes, so a cancelled choice shows the real one again. -->
+  {#key tasksOpen}
+    <div class="connectors" role="radiogroup" aria-label={t('settings.connectors')}>
+      {#each TASK_CONNECTORS as c (c.id)}
+        {@render connector(c)}
+      {/each}
+    </div>
+  {/key}
+  {#if app.demo}<p class="faint">{t('gtasks.notInDemo')}</p>{/if}
+  <SyncStatus />
 </section>
+
+{#if tasksOpen}<GoogleTasksSheet onclose={() => (tasksOpen = false)} />{/if}
+
+{#snippet connector(c: ConnectorInfo)}
+  <label class={['connector', { soon: !available(c) }]}>
+    <input
+      type="radio"
+      name="connector"
+      value={c.id}
+      checked={s.taskConnector === c.id}
+      disabled={!available(c)}
+      onchange={() => {
+        if (c.id === 'google-tasks') tasksOpen = true;
+        else void taskSync.disable();
+      }}
+    />
+    <span>{c.id === 'internal' ? t('settings.connector.internal') : c.name}</span>
+    {#if c.status !== 'available'}<em class="soon-tag">{t('common.comingSoon')}</em>{/if}
+  </label>
+{/snippet}
 
 <section class="card sec" id="ai">
   <h2>{t('settings.ai')}</h2>

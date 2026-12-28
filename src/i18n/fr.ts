@@ -288,8 +288,55 @@ export const fr: Messages = {
   'settings.calendarHint':
     'Google Agenda via votre propre lien privé : un petit script dans votre compte Google. Configuré une fois, il se reconnecte tout seul.',
   'settings.connect': 'Se connecter avec Google (ce déploiement)',
+  'gtasks.title': 'Synchroniser avec Google Tasks',
+  'gtasks.intro':
+    'Vos tâches et une liste « PO Pocket » dans Google Tasks restent identiques, dans les deux sens. Vos autres listes ne sont jamais touchées.',
+  'gtasks.fields':
+    'Synchronisés : titre, description, échéance et tâche faite. Type, priorité, ressenti et top 3 restent sur cet appareil.',
+  'gtasks.needLink':
+    'Connectez d’abord votre agenda Google : Google Tasks utilise le même lien privé.',
+  'gtasks.step1': '1. Mettez votre script à jour',
+  'gtasks.step1Body':
+    'Copiez le nouveau script, ouvrez votre projet existant dans Apps Script, remplacez tout le code, puis enregistrez (icône disquette). Déjà fait sur un autre appareil ? Passez à l’étape 5.',
+  'gtasks.open': 'Ouvrir mes projets Apps Script',
+  'gtasks.step2': '2. Ajoutez le service Google Tasks',
+  'gtasks.step2Body':
+    'Dans la colonne de gauche : Services + → Google Tasks API → Ajouter. Gardez le nom « Tasks ».',
+  'gtasks.step3': '3. Donnez l’autorisation',
+  'gtasks.step3Body':
+    'En haut, vérifiez que la fonction « authorize » est choisie, touchez Exécuter, puis autorisez l’accès. Le journal doit afficher « Google Tasks OK ».',
+  'gtasks.step4': '4. Publiez la nouvelle version',
+  'gtasks.step4Body':
+    'Déployer → Gérer les déploiements → crayon → Version : Nouvelle version → Déployer. L’adresse reste la même.',
+  'gtasks.step5': '5. Activez la synchro',
+  'gtasks.step5Body':
+    'Vos tâches à faire partent vers Google Tasks, et celles de la liste « PO Pocket » arrivent ici.',
+  'gtasks.enable': 'Vérifier et activer',
+  'gtasks.privacy':
+    'Les tâches vont directement de cet appareil à votre propre compte Google. Désactiver la synchro ne supprime rien, ni ici ni chez Google.',
+  'gtasks.syncing': 'Synchronisation…',
+  'gtasks.last': 'synchronisé le {time}',
+  'gtasks.never': 'pas encore synchronisé',
+  'gtasks.now': 'Synchroniser',
+  'gtasks.notInDemo': 'Google Tasks fonctionne dans la vraie app, pas dans la démo.',
+  'gtasks.error.offline':
+    'Google est injoignable. Vos changements sont gardés ici et partiront plus tard.',
+  'gtasks.error.script_old':
+    'Votre script est encore l’ancienne version. Collez le nouveau, enregistrez, puis publiez une Nouvelle version (étape 4).',
+  'gtasks.error.service_off':
+    'Le service Google Tasks manque dans votre script. Faites l’étape 2, puis les étapes 3 et 4.',
+  'gtasks.error.permission':
+    'Google attend votre autorisation. Faites l’étape 3 (Exécuter la fonction « authorize »), puis l’étape 4.',
+  'gtasks.error.key':
+    'Ce script contient une autre clé. Copiez à nouveau le script depuis cette page, collez-le, enregistrez, puis publiez une Nouvelle version.',
+  'gtasks.error.access':
+    'Votre lien a répondu par une page Google. Refaites l’étape 3 (Exécuter, puis autoriser), puis vérifiez dans Gérer les déploiements : Exécuter en tant que Moi, accès Tout le monde.',
+  'gtasks.error.script': 'Votre script a signalé une erreur : {message}',
+  'gtasks.error.partial':
+    'Certains changements ne sont pas partis ; la prochaine synchro réessaiera. Réponse de Google : {message}',
   'settings.connectors': 'Source des tâches',
-  'settings.connectorsHint': 'Où sont stockées les tâches. D’autres sources viendront plus tard.',
+  'settings.connectorsHint':
+    'Les tâches sont toujours stockées sur cet appareil. Elles peuvent aussi se synchroniser avec une autre app.',
   'settings.connector.internal': 'Cet appareil (intégré)',
   'settings.ai': 'Assistant IA (votre propre clé)',
   'settings.aiHint':

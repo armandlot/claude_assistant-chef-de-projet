@@ -107,6 +107,8 @@ export async function importData(db: Db, file: ExportFile): Promise<void> {
       : undefined,
   };
   if (!settings.ai) delete settings.ai;
+  // Syncing tasks is a choice made on each device: a file never turns it on.
+  settings.taskConnector = current.taskConnector;
   delete settings.calendarLink;
   if (current.calendarLink) settings.calendarLink = current.calendarLink;
   await wipe(db);

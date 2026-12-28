@@ -85,14 +85,14 @@ constraint, but takes about 3 minutes and several steps. If users give up there,
 
 These come from the original brief and the README roadmap.
 
-| Idea                              | Notes                                                                                               | Effort |
-| --------------------------------- | --------------------------------------------------------------------------------------------------- | ------ |
-| **Sync between devices**          | Through the user's own Google Drive app-data folder, with no backend. Today: JSON export and import | L      |
-| **Outlook calendar**              | A new implementation of the calendar provider interface                                             | L      |
-| **Todoist, Google Tasks, Notion** | Shown as "coming soon" in Settings; the connector interface exists                                  | L      |
-| **Local or on-device AI**         | Review tasks without sending anything out                                                           | L      |
-| **Android app (TWA)**             | Wraps the existing PWA                                                                              | M      |
-| **Accounts or Google sign-in**    | Only if sync needs them                                                                             | L      |
+| Idea                           | Notes                                                                                               | Effort |
+| ------------------------------ | --------------------------------------------------------------------------------------------------- | ------ |
+| **Sync between devices**       | Through the user's own Google Drive app-data folder, with no backend. Today: JSON export and import | L      |
+| **Outlook calendar**           | A new implementation of the calendar provider interface                                             | L      |
+| **Todoist, Notion**            | Shown as "coming soon" in Settings; the connector interface exists                                  | L      |
+| **Local or on-device AI**      | Review tasks without sending anything out                                                           | L      |
+| **Android app (TWA)**          | Wraps the existing PWA                                                                              | M      |
+| **Accounts or Google sign-in** | Only if sync needs them                                                                             | L      |
 
 ## Product Owner features
 
@@ -102,7 +102,7 @@ These come from the original brief and the README roadmap.
 
 ## Still to check in real use
 
-- The Apps Script link with a real Google account, on a computer and on a phone.
+- The Google Tasks sync with a real account. (The calendar link was confirmed on a phone on 2026-12-28.)
 - The copy-paste AI review with real assistants (ChatGPT, Claude, Gemini, Le Chat).
 - The own-key AI review with each provider. OpenAI and Mistral browser access was never verified.
 
@@ -110,14 +110,14 @@ These come from the original brief and the README roadmap.
 
 The app has no analytics, on purpose, so the signals come from using it and talking to users.
 
-| What we see or hear                           | Look at first                 |
-| --------------------------------------------- | ----------------------------- |
-| "I plan my day, then I don't do it"           | Batch 1                       |
-| "I stopped opening it", "it stresses me"      | Batch 2                       |
-| The same tasks come back every day            | Batch 3                       |
-| Users give up while connecting their calendar | Google Calendar connection    |
-| "I want it on my phone and my computer"       | Sync between devices          |
-| "My tasks are already in another tool"        | Todoist, Google Tasks, Notion |
+| What we see or hear                           | Look at first              |
+| --------------------------------------------- | -------------------------- |
+| "I plan my day, then I don't do it"           | Batch 1                    |
+| "I stopped opening it", "it stresses me"      | Batch 2                    |
+| The same tasks come back every day            | Batch 3                    |
+| Users give up while connecting their calendar | Google Calendar connection |
+| "I want it on my phone and my computer"       | Sync between devices       |
+| "My tasks are already in another tool"        | Todoist, Notion            |
 
 ### Feedback log
 

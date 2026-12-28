@@ -41,6 +41,8 @@ export interface Task {
   urgent: boolean;
   done: boolean;
   createdAt: number;
+  /** Last change to a synced field (title, description, due date, done); settles sync conflicts. */
+  updatedAt?: number;
   scheduled?: ScheduledSlot;
   /** When an AI (own key or copy-paste) last reviewed this task; unreviewed tasks go in the next prompt. */
   reviewedAt?: number;

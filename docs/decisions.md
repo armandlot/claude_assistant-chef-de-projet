@@ -251,3 +251,20 @@ Newest entries at the bottom. Each entry notes who drove it: **PO** (the human o
   it" (Fraisse: time feels longer on an unpleasant task).
 - **Details (Claude):** Unset by default. Used to recommend a slot, and included in the copy-paste
   prompt. It is never written to the calendar.
+
+## 023. Google Tasks as a sync on top of the local store
+
+- **Decision (PO goal, design by Claude):** Two-way sync with one dedicated "PO Pocket" list, through
+  the user's Apps Script link, off by default. The script finds the list by name on every call, so
+  it cannot touch another list.
+- **Details:** Tasks stay in IndexedDB, and sync is a three-way merge against the values both sides
+  last agreed on. It is not a `TaskConnector` store: that would make the app depend on the network,
+  and Google Tasks has no field for type, priority or feeling. When in doubt nothing is deleted: only
+  an explicit deletion in Google removes a local task. `Task.updatedAt` settles same-field conflicts.
+  It is optional, so the export stays at version 2. An import never turns the sync on.
+- **Alternatives:** One-way import (ticking a task here would not tick it in Google); hiding the
+  missing fields in the Google notes (visible clutter that users could break).
+- **Cost:** existing calendar users who want it must update their script, add the Google Tasks
+  service and publish a new version. The calendar alone keeps working with the old script.
+- **Tested:** the generated script against an in-memory Google account, in unit tests and in a
+  browser. Not yet with a real Google Tasks account.

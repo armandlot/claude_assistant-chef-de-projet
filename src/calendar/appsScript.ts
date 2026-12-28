@@ -11,7 +11,10 @@ import { CalendarAuthError, type CalendarProvider } from './provider';
  */
 
 /** Bump when the script changes in a way the app depends on. */
-export const BRIDGE_VERSION = 1;
+export const BRIDGE_VERSION = 2;
+
+/** The only Google Tasks list the script reads or changes. */
+export const TASK_LIST_NAME = 'PO Pocket';
 
 /** Web app URLs of a deployed Apps Script, for personal and Google Workspace accounts. */
 const WEB_APP_URL =
@@ -53,9 +56,17 @@ export function connectionCode(link: CalendarLink): string {
 export function bridgeScript(key: string): string {
   return `// PO Pocket · your own calendar link (version ${BRIDGE_VERSION})
 // Runs in YOUR Google account. Only the PO Pocket app that holds this key can use it.
-// It reads the events of a day, and creates or deletes ONLY the events PO Pocket booked.
+// Calendar: it reads the events of a day, and creates or deletes ONLY the events PO Pocket booked.
+// Google Tasks (optional, needs Services + > Google Tasks API): it only touches the list "${TASK_LIST_NAME}".
 // To revoke access: Deploy > Manage deployments > Archive, or delete this project.
 const KEY = '${key}';
+
+// Press Run once after pasting: Google then asks for the permissions the script needs.
+function authorize() {
+  CalendarApp.getDefaultCalendar().getName();
+  if (typeof Tasks === 'undefined') console.log('Calendar OK. For Google Tasks: Services + > Google Tasks API > Add, then Run again.');
+  else console.log('Calendar OK. Google Tasks OK, list: ' + taskList().title);
+}
 
 function doPost(e) {
   let out;
@@ -73,8 +84,10 @@ function doGet() {
 }
 
 function handle(req) {
-  const cal = CalendarApp.getDefaultCalendar();
   if (req.action === 'ping') return { version: ${BRIDGE_VERSION} };
+  if (req.action === 'tasks.pull') return pullTasks();
+  if (req.action === 'tasks.push') return pushTasks(req);
+  const cal = CalendarApp.getDefaultCalendar();
   if (req.action === 'list') {
     const events = cal.getEvents(new Date(req.from), new Date(req.to)).map(function (ev) {
       return {
@@ -104,7 +117,96 @@ function handle(req) {
   }
   throw new Error('Unknown action');
 }
+
+// The "${TASK_LIST_NAME}" list, created on first use. Other lists are never read or changed.
+function taskList() {
+  if (typeof Tasks === 'undefined') throw new Error('tasks-service-off');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    let page;
+    do {
+      const res = Tasks.Tasklists.list({ maxResults: 100, pageToken: page });
+      const found = (res.items || []).filter(function (l) { return l.title === '${TASK_LIST_NAME}'; })[0];
+      if (found) return found;
+      page = res.nextPageToken;
+    } while (page);
+    return Tasks.Tasklists.insert({ title: '${TASK_LIST_NAME}' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function pullTasks() {
+  const list = taskList();
+  const tasks = [];
+  let page;
+  do {
+    const res = Tasks.Tasks.list(list.id, {
+      maxResults: 100, showCompleted: true, showHidden: true, showDeleted: true, pageToken: page,
+    });
+    (res.items || []).forEach(function (t) {
+      tasks.push({
+        id: t.id, title: t.title, notes: t.notes, due: t.due,
+        status: t.status, updated: t.updated, deleted: !!t.deleted,
+      });
+    });
+    page = res.nextPageToken;
+  } while (page);
+  return { listId: list.id, tasks: tasks };
+}
+
+function pushTasks(req) {
+  const listId = taskList().id;
+  if (listId !== req.listId) throw new Error('The task list changed, sync again');
+  const results = req.ops.map(function (o) {
+    try {
+      if (o.op === 'delete') {
+        Tasks.Tasks.remove(listId, o.id);
+        return { ok: true };
+      }
+      if (o.op === 'create') return { ok: true, id: Tasks.Tasks.insert(o.task, listId).id };
+      if (o.task.status === 'needsAction') o.task.completed = null;
+      Tasks.Tasks.patch(o.task, listId, o.id);
+      return { ok: true, id: o.id };
+    } catch (err) {
+      return { ok: false, error: String(err) };
+    }
+  });
+  return { results: results };
+}
 `;
+}
+
+/**
+ * One POST with a text/plain body: a "simple" request, so the browser sends no CORS preflight,
+ * and no cookies. Apps Script answers through a redirect to googleusercontent.com, which allows
+ * any origin.
+ */
+export async function callBridge<T = object>(
+  link: CalendarLink,
+  payload: Record<string, unknown>,
+  fetchFn: typeof fetch = (...args) => fetch(...args),
+): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetchFn(link.url, {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, key: link.key }),
+    });
+  } catch {
+    throw new CalendarAuthError('unreachable');
+  }
+  let body: { ok?: boolean; error?: string; message?: string } & T;
+  try {
+    body = (await res.json()) as typeof body;
+  } catch {
+    // A Google sign-in or error page instead of JSON: not deployed for "Anyone", or not authorized.
+    throw new CalendarAuthError('link_access');
+  }
+  if (body.ok) return body;
+  if (body.error === 'key') throw new CalendarAuthError('link_key');
+  throw new CalendarAuthError('link_script', body.message);
 }
 
 /** An event as the script returns it. */
@@ -185,30 +287,7 @@ export class AppsScriptCalendar implements CalendarProvider {
     await this.#call({ action: 'delete', id });
   }
 
-  /**
-   * One POST with a text/plain body: a "simple" request, so the browser sends no CORS preflight,
-   * and no cookies. Apps Script answers through a redirect to googleusercontent.com, which allows
-   * any origin.
-   */
-  async #call<T = object>(payload: Record<string, unknown>): Promise<T> {
-    let res: Response;
-    try {
-      res = await this.fetchFn(this.link.url, {
-        method: 'POST',
-        body: JSON.stringify({ ...payload, key: this.link.key }),
-      });
-    } catch {
-      throw new CalendarAuthError('unreachable');
-    }
-    let body: { ok?: boolean; error?: string; message?: string } & T;
-    try {
-      body = (await res.json()) as typeof body;
-    } catch {
-      // A Google sign-in or error page instead of JSON: not deployed for "Anyone", or not authorized.
-      throw new CalendarAuthError('link_access');
-    }
-    if (body.ok) return body;
-    if (body.error === 'key') throw new CalendarAuthError('link_key');
-    throw new CalendarAuthError('link_script', body.message);
+  #call<T = object>(payload: Record<string, unknown>): Promise<T> {
+    return callBridge<T>(this.link, payload, this.fetchFn);
   }
 }
