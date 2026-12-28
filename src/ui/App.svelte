@@ -16,6 +16,7 @@
   import Tasks from './pages/Tasks.svelte';
   import Focus from './pages/Focus.svelte';
   import { pomodoro } from './state/pomodoro.svelte';
+  import { taskSync } from './state/taskSync.svelte';
   import Settings from './pages/Settings.svelte';
   import MicConsentDialog from './components/MicConsentDialog.svelte';
   import { dictationSupported } from '../speech/dictation';
@@ -31,6 +32,7 @@
         : { kind: 'none' as const };
       await app.init(window.location);
       await pomodoro.init();
+      void taskSync.init();
       if (app.demo) await app.connectCalendar(new DemoCalendar(app.db));
       else if (signIn.kind === 'token')
         await app.connectCalendar(

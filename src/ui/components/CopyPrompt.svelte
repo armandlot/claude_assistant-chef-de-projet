@@ -1,7 +1,12 @@
 <script lang="ts">
   import { t } from '../../i18n/i18n.svelte';
 
-  let { text }: { text: string } = $props();
+  let {
+    text,
+    label = t('handoff.copy'),
+    showLabel = t('handoff.show'),
+    hideLabel = t('handoff.hide'),
+  }: { text: string; label?: string; showLabel?: string; hideLabel?: string } = $props();
 
   let copied = $state(false);
   let open = $state(false);
@@ -25,10 +30,10 @@
 <div class="copy">
   <div class="line">
     <button type="button" class="btn primary" onclick={copy}>
-      {copied ? `✓ ${t('handoff.copied')}` : `⧉ ${t('handoff.copy')}`}
+      {copied ? `✓ ${t('handoff.copied')}` : `⧉ ${label}`}
     </button>
     <button type="button" class="btn ghost small" onclick={() => (open = !open)}>
-      {open ? t('handoff.hide') : t('handoff.show')}
+      {open ? hideLabel : showLabel}
     </button>
   </div>
   {#if open}

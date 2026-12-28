@@ -2,6 +2,7 @@
   import { compareTasks } from '../../domain/sorting';
   import { t } from '../../i18n/i18n.svelte';
   import { app } from '../state/app.svelte';
+  import SyncStatus from '../components/SyncStatus.svelte';
   import TaskRow from '../components/TaskRow.svelte';
 
   const open = $derived(app.tasks.filter((x) => !x.done).sort(compareTasks));
@@ -9,6 +10,7 @@
 </script>
 
 <header class="head"><h1>{t('tasks.title')}</h1></header>
+<SyncStatus />
 
 {#if app.tasks.length === 0}
   <p class="muted">{t('tasks.empty')}</p>

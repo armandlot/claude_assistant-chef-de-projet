@@ -2,6 +2,7 @@ import { durationFor } from '../../domain/defaults';
 import { slotLength } from '../../domain/rhythm';
 import { MAX_TOP, topTasks } from '../../domain/top';
 import { personalSlotEvent, taskSlotEvent } from '../../domain/labels';
+import { sameFields, syncFields } from '../../domain/taskSync';
 import { toDateStr } from '../../domain/time';
 import type { CalendarEvent, Interval, Settings, Task, TaskType } from '../../domain/types';
 import { CalendarAuthError, type CalendarProvider } from '../../calendar/provider';
@@ -40,6 +41,11 @@ class AppState {
   /** Task form sheet: `null` closed, `'new'` or a task id. */
   editing = $state<string | null>(null);
 
+  /** Called after a change that a task sync has to send (see `taskSync.svelte.ts`). */
+  onTaskChange: (() => void) | null = null;
+  /** Moves on when the local data is replaced, so work under way on the old data can stop. */
+  epoch = 0;
+
   #db: Db | null = null;
   #connector: TaskConnector | null = null;
 
@@ -48,7 +54,7 @@ class AppState {
     return this.#db;
   }
 
-  /** Tasks go through a connector; v1 always uses the built-in one (see connectors/tasks). */
+  /** Tasks are always stored on this device; Google Tasks syncs on top (see `taskSync.svelte.ts`). */
   get connector(): TaskConnector {
     this.#connector ??= new InternalTaskConnector(this.db);
     return this.#connector;
@@ -67,6 +73,7 @@ class AppState {
   }
 
   async reload(): Promise<void> {
+    this.epoch += 1;
     const db = this.db;
     const stored = await repo.loadSettings(db);
     const firstRun = !(await repo.getFlag<boolean>(db, 'started'));
@@ -79,6 +86,11 @@ class AppState {
     setLanguage(stored.language);
     this.taskTypes = await repo.listTaskTypes(db);
     this.tasks = await this.connector.list();
+  }
+
+  async reloadTasks(): Promise<Task[]> {
+    this.tasks = await this.connector.list();
+    return $state.snapshot(this.tasks) as Task[];
   }
 
   navigate(route: Route): void {
@@ -107,10 +119,13 @@ class AppState {
       title: draft.title.trim(),
       description: draft.description?.trim() || undefined,
     };
+    const synced = !existing || !sameFields(syncFields(existing), syncFields(task));
+    if (synced) task.updatedAt = Date.now();
     await this.connector.save($state.snapshot(task) as Task);
     this.tasks = existing
       ? this.tasks.map((t) => (t.id === task.id ? task : t))
       : [...this.tasks, task];
+    if (synced) this.onTaskChange?.();
     return task;
   }
 
@@ -144,6 +159,7 @@ class AppState {
     if (task?.scheduled?.eventId) await this.unbook(id);
     await this.connector.remove(id);
     this.tasks = this.tasks.filter((t) => t.id !== id);
+    this.onTaskChange?.();
   }
 
   // ---------- Top 3 of the day ----------
@@ -195,6 +211,7 @@ class AppState {
   }
 
   async wipeAll(): Promise<void> {
+    this.epoch += 1;
     this.disconnectCalendar();
     await repo.wipe(this.db);
     if (this.demo) {
@@ -251,7 +268,7 @@ class AppState {
     // A calendar link is forgotten on this device (its key stays, so the same script can be reused).
     const link = this.settings.calendarLink;
     if (this.calendar instanceof AppsScriptCalendar && link)
-      void this.updateSettings({ calendarLink: { key: link.key } });
+      void this.updateSettings({ calendarLink: { key: link.key }, taskConnector: 'internal' });
     this.calendar?.disconnect();
     this.calendar = null;
     this.calendarConnected = false;

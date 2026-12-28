@@ -40,6 +40,9 @@ Run `lint`, `check`, `test` and `build` before every commit. CI runs the same fo
 - Google Calendar goes through the user's own Apps Script link (`src/calendar/appsScript.ts`). Its
   URL and key are credentials: stored on the device only, never exported, never logged. The script
   must only ever delete events tagged by the app.
+- Google Tasks sync (`src/connectors/tasks/googleTasks.ts`) uses the same link, is off by default and
+  only ever touches the list named "PO Pocket". When in doubt it deletes nothing. An import never
+  turns it on.
 - Google OAuth access tokens (optional self-hosted path) stay in memory only; never persist them,
   never request a refresh token.
 - The private code legend (personal slot labels) is never sent over the network. Calendar events

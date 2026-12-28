@@ -26,6 +26,7 @@ and book the important tasks into the free slots yourself. Lunch and sport stay 
 | **Less scattered days**                | The slot that breaks up your day the least is recommended first, and quick tasks can be booked back to back.                                                                                                                                                                                                                      |
 | **Pomodoro**                           | Focus, break and long break lengths, sessions per cycle. Start it on its own or straight from a task.                                                                                                                                                                                                                             |
 | **Calendar sync (optional)**           | **Sync with my calendar** reads the day from Google Calendar, shows meetings and free slots, and books a task into a slot with one tap. Free slots honour a **buffer after each meeting** and **protected ranges** that recur by weekday.                                                                                         |
+| **Google Tasks sync (optional)**       | Your open tasks and a "PO Pocket" list in Google Tasks stay in step, both ways. See [the guide](docs/google-tasks.md).                                                                                                                                                                                                            |
 | **Coded personal slots**               | Shared work calendars only ever see `Busy · P1`. The meaning ("Padel") lives in a private legend on your device and is never sent.                                                                                                                                                                                                |
 | **AI review, bring your own key**      | OpenAI, Anthropic, Gemini or Mistral. On demand, for one task, the AI proposes a clearer title, a type and a priority. **What you wrote and what the AI suggests sit side by side**, and you pick. Without a key, a clearly labelled **simulated** mode shows the flow.                                                           |
 | **Copy-paste review with your own AI** | No key at all. The app prepares a ready-made prompt with today's tasks, meetings and free slots for ChatGPT, Claude, Gemini or Le Chat, and asks for your top 3. Paste the answer back, then accept titles, types, priorities and proposed slots one by one. Free or paid, it works with the AI you already have.                 |
@@ -70,6 +71,7 @@ task types. That is a few hundred tokens.
   | Feature           | What leaves the device                                                                                                                                                             | To whom                                                     |
   | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
   | Calendar sync     | Calendar read requests, and events you book                                                                                                                                        | Google Calendar API, with a short-lived token you grant     |
+  | Google Tasks sync | Title, description, due date and done state of your tasks                                                                                                                          | Your own Google account, through your script                |
   | AI review         | The task you are reviewing (title, truncated notes, type names)                                                                                                                    | Only the provider you chose, with your key                  |
   | Copy-paste review | Nothing by itself. You copy the prompt (tasks and how you feel about them, work meeting titles, free slots; personal time only as "Busy (personal)") and paste it where you choose | The AI you paste it into                                    |
   | Dictation         | Your voice, streamed by the **browser**                                                                                                                                            | Usually Google's speech service (Chrome); varies by browser |
@@ -95,7 +97,7 @@ src/
   storage/     IndexedDB (idb): repo, versioned JSON export/import, demo/real database switch
   calendar/    CalendarProvider interface → Google (GIS + REST), Demo (in-browser)
   ai/          AiProvider interface → OpenAI, Anthropic, Gemini, Mistral; prompt; simulated mode
-  connectors/  TaskConnector interface → built-in store (Todoist, Google Tasks, Notion: coming soon)
+  connectors/  TaskConnector interface → built-in store, Google Tasks sync (Todoist, Notion: coming soon)
   speech/      Web Speech API wrapper
   demo/        Seed for the fictional day
   i18n/        Typed en/fr dictionaries
@@ -150,7 +152,7 @@ The detailed backlog, including ideas to help people beat procrastination, is in
 
 - Cross-device sync through the user's own Google Drive app-data folder (still no backend)
 - Outlook calendar provider
-- Real task connectors: Todoist, Google Tasks, Notion
+- More task connectors: Todoist, Notion
 - Local or on-device models for AI review
 - Android TWA wrapper
 - Meeting notes, sprint preparation, weekly review

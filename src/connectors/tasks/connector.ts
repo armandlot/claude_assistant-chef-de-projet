@@ -1,8 +1,8 @@
 import type { Task } from '../../domain/types';
 
 /**
- * Where tasks come from and go to. v1 ships only the built-in store; Todoist, Google Tasks or
- * Notion would implement this same interface (OAuth + REST, mapping their fields to `Task`).
+ * Where tasks are stored. The built-in store is always the source of truth, so the app works
+ * offline. Google Tasks is not a store but a sync on top of it (`googleTasks.ts`, decision 023).
  */
 export interface TaskConnector {
   readonly id: string;

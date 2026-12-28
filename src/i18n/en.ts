@@ -283,8 +283,54 @@ export const en = {
   'settings.calendarHint':
     'Google Calendar through your own private link: a small script in your Google account. Set up once, then it reconnects by itself.',
   'settings.connect': 'Sign in with Google (this deployment)',
+  'gtasks.title': 'Sync with Google Tasks',
+  'gtasks.intro':
+    'Your tasks and a list named “PO Pocket” in Google Tasks stay in step, both ways. Your other lists are never touched.',
+  'gtasks.fields':
+    'Synced: title, description, due date and done. Type, priority, feeling and top 3 stay on this device.',
+  'gtasks.needLink': 'Connect your Google Calendar first: Google Tasks uses the same private link.',
+  'gtasks.step1': '1. Update your script',
+  'gtasks.step1Body':
+    'Copy the new script, open your existing project in Apps Script, replace all the code, then save (disk icon). Already done on another device? Go straight to step 5.',
+  'gtasks.open': 'Open my Apps Script projects',
+  'gtasks.step2': '2. Add the Google Tasks service',
+  'gtasks.step2Body':
+    'In the left column: Services + → Google Tasks API → Add. Keep the name “Tasks”.',
+  'gtasks.step3': '3. Give permission',
+  'gtasks.step3Body':
+    'At the top, check that the “authorize” function is selected, tap Run, then allow access. The log must say “Google Tasks OK”.',
+  'gtasks.step4': '4. Publish the new version',
+  'gtasks.step4Body':
+    'Deploy → Manage deployments → pencil → Version: New version → Deploy. The address stays the same.',
+  'gtasks.step5': '5. Turn on the sync',
+  'gtasks.step5Body':
+    'Your open tasks are sent to Google Tasks, and the open tasks of the “PO Pocket” list arrive here.',
+  'gtasks.enable': 'Check and turn on',
+  'gtasks.privacy':
+    'Tasks go straight from this device to your own Google account. Turning the sync off deletes nothing on either side.',
+  'gtasks.syncing': 'Syncing…',
+  'gtasks.last': 'synced {time}',
+  'gtasks.never': 'not synced yet',
+  'gtasks.now': 'Sync now',
+  'gtasks.notInDemo': 'Google Tasks works in the real app, not in the demo.',
+  'gtasks.error.offline':
+    'Google could not be reached. Your changes are kept here and will be sent later.',
+  'gtasks.error.script_old':
+    'Your script is still the old version. Paste the new one, save, then publish a New version (step 4).',
+  'gtasks.error.service_off':
+    'The Google Tasks service is missing in your script. Do step 2, then steps 3 and 4.',
+  'gtasks.error.permission':
+    'Google is waiting for your permission. Do step 3 (Run the “authorize” function), then step 4.',
+  'gtasks.error.key':
+    'This script holds another key. Copy the script again from here, paste it, save, then publish a New version.',
+  'gtasks.error.access':
+    'Your link answered with a Google page. Do step 3 again (Run, then allow), then check in Manage deployments: Execute as Me, access Anyone.',
+  'gtasks.error.script': 'Your script reported an error: {message}',
+  'gtasks.error.partial':
+    'Some changes could not be sent; the next sync tries again. Google says: {message}',
   'settings.connectors': 'Task source',
-  'settings.connectorsHint': 'Where tasks are stored. More sources will plug in later.',
+  'settings.connectorsHint':
+    'Tasks are always stored on this device. They can also sync with another app.',
   'settings.connector.internal': 'This device (built in)',
   'settings.ai': 'AI assistant (bring your own key)',
   'settings.aiHint':
